@@ -40,7 +40,7 @@
 
 [5] 设备描述符（ioreg -p IOUSB -w0 -l -t）
   梵想 F302
-    uid = USB:058F63876A5121A00821      USB Serial = 566F6A5121A00821
+    uid = USB:058F6387…A00821       USB Serial = 566F…0821
     idVendor = 1423 (0x058F)   idProduct = 25479 (0x6387)   bcdDevice = 2 (0x0002)
     bcdUSB = 528 (0x0210)      USB Vendor Name = Fanxiang   kUSBProductString = "USB Disk"
     Device Speed = 2           PortNum = 4/3                Capacity 62.91 GB
