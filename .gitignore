@@ -1,0 +1,16 @@
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+.fseventsd
+
+# ROM 二进制不入库（版权 + 安全考虑）
+archive/roms/*.rom
+archive/roms/*.bin
+
+# 本地备份 / 含 SMBIOS 序列号的 EFI 不入库
+*.plist.bak
+efi-backup/
+
+# 视频脚本/口播稿仅本地留存，不入库
+video/

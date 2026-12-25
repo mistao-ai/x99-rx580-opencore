@@ -1,0 +1,13 @@
+# SHA-256 — 关键文件（2026-12-25）
+# ROM 文件不随仓库发布，仅列哈希；其余文件均在本仓库内。
+
+756e645c47ac2c19ad1a7bf039ad0b7f5eafe33e2294ed17c5d95869573ef094  archive/roms/vbios-6FDF-STOCK.rom
+8800764358ada7a58525764a36611ba17c39ebd052394d28ee833417391b239c  archive/roms/vbios-67DF-PATCHED.rom
+efd0696276e5693588f8eccdd4f0b38b5d33addde6f4f8dee055d5178fada071  data/metal_stress_result.txt
+ca09f6697794f0b611103ec3b8014273d140e7ab2955878c12cc5d02a1f7e4b6  data/hwinfo-5s-excerpt.txt
+fb64a7a2415937d593aa901d98567f2a34a81a49a414631c825fef191ad4e277  data/gpu-z-loop-excerpt.txt
+47b89f2dcfdff330950403fcad46d913fec853dd9a867c48623055ce4dcdddf6  archive/reports/显卡锁频排查报告-2026-08-29.md
+0d8ecd669505a9ecce2c022b1b0ecfc8eaf0cd64f7ce281dbca1045175cf3eda  scripts/vbios_patch.py
+20473dc1185946d6feb83ebf7a85b28b5407d62550c95e0ceee9ecfc5d2e3894  scripts/metal_stress.swift
+898ae3b04499a96d119bd444ed00bc10ee6b94a2763f2fcc16316c6c4aa5e0cb  scripts/run_metal_stress.py
+41a1ee60506f35f1e7ce5e23e56037ac35da9b80d763e3bd24f8a3ed03f625d1  assets/x99-4mf-plus.png

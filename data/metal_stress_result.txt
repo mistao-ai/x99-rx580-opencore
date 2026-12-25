@@ -1,0 +1,64 @@
+METAL_DEVICE: AMD Radeon RX 570
+HEADLESS: false LOW_POWER: false REMOVABLE: false
+MAX_WORKING_SET_MB: 8192
+MAX_THREADS_PER_THREADGROUP: MTLSize(width: 1024, height: 1024, depth: 1024)
+PIPELINE_SETUP: OK maxTotalThreadsPerThreadgroup=1024
+COMPUTE_SECONDS: 20.00
+COMPUTE_DISPATCHES: 495
+COMPUTE_GFLOPS: 3401.0
+COMPUTE_TFLOPS: 3.401
+COMPUTE_ERRORS: 0 
+RESULT_FINITE: true
+RESULT_SAMPLE: 4.49746 4.51758 4.47924 4.53760 4.49766 4.51718 4.47924 4.53760 4.49776 4.51678 4.47924 4.53760 4.49786 4.51638 4.47924 4.53760 
+VRAM_SECONDS: 4.00
+VRAM_COPIES: 605
+VRAM_BANDWIDTH_GBPS: 162.2
+VRAM_ERROR: 
+FINAL_RESULT_ALL_FINITE: true
+FINAL_DEVICE: AMD Radeon RX 570
+
+--- telemetry ---
+{'Temperature(C)': 26, 'Fan Speed(RPM)': 1637, 'Fan Speed(%)': 34, 'Core Clock(MHz)': 588, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 0, 'Total Power(W)': 37, 'Device Utilization %': 0, '_t': 0.1}
+{'Temperature(C)': 26, 'Fan Speed(RPM)': 1635, 'Fan Speed(%)': 34, 'Core Clock(MHz)': 588, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 0, 'Total Power(W)': 37, 'Device Utilization %': 0, '_t': 0.8}
+{'Temperature(C)': 26, 'Fan Speed(RPM)': 1637, 'Fan Speed(%)': 34, 'Core Clock(MHz)': 588, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 0, 'Total Power(W)': 37, 'Device Utilization %': 0, '_t': 1.4}
+{'Temperature(C)': 26, 'Fan Speed(RPM)': 1637, 'Fan Speed(%)': 34, 'Core Clock(MHz)': 588, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 0, 'Total Power(W)': 37, 'Device Utilization %': 0, '_t': 2.1}
+{'Temperature(C)': 34, 'Fan Speed(RPM)': 1617, 'Fan Speed(%)': 34, 'Core Clock(MHz)': 1214, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 100, 'Total Power(W)': 235, 'Device Utilization %': 99, '_t': 2.7}
+{'Temperature(C)': 38, 'Fan Speed(RPM)': 1575, 'Fan Speed(%)': 34, 'Core Clock(MHz)': 1284, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 100, 'Total Power(W)': 267, 'Device Utilization %': 99, '_t': 3.3}
+{'Temperature(C)': 40, 'Fan Speed(RPM)': 1564, 'Fan Speed(%)': 34, 'Core Clock(MHz)': 1284, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 100, 'Total Power(W)': 271, 'Device Utilization %': 99, '_t': 4.1}
+{'Temperature(C)': 41, 'Fan Speed(RPM)': 1561, 'Fan Speed(%)': 34, 'Core Clock(MHz)': 1284, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 100, 'Total Power(W)': 273, 'Device Utilization %': 99, '_t': 4.8}
+{'Temperature(C)': 42, 'Fan Speed(RPM)': 1561, 'Fan Speed(%)': 34, 'Core Clock(MHz)': 1284, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 100, 'Total Power(W)': 272, 'Device Utilization %': 99, '_t': 5.5}
+{'Temperature(C)': 42, 'Fan Speed(RPM)': 1561, 'Fan Speed(%)': 34, 'Core Clock(MHz)': 1284, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 100, 'Total Power(W)': 272, 'Device Utilization %': 99, '_t': 6.1}
+{'Temperature(C)': 43, 'Fan Speed(RPM)': 1560, 'Fan Speed(%)': 35, 'Core Clock(MHz)': 1284, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 100, 'Total Power(W)': 270, 'Device Utilization %': 99, '_t': 6.8}
+{'Temperature(C)': 43, 'Fan Speed(RPM)': 1585, 'Fan Speed(%)': 35, 'Core Clock(MHz)': 1284, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 100, 'Total Power(W)': 269, 'Device Utilization %': 99, '_t': 7.4}
+{'Temperature(C)': 44, 'Fan Speed(RPM)': 1589, 'Fan Speed(%)': 35, 'Core Clock(MHz)': 1284, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 100, 'Total Power(W)': 271, 'Device Utilization %': 99, '_t': 8.0}
+{'Temperature(C)': 44, 'Fan Speed(RPM)': 1590, 'Fan Speed(%)': 35, 'Core Clock(MHz)': 1284, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 100, 'Total Power(W)': 269, 'Device Utilization %': 99, '_t': 8.7}
+{'Temperature(C)': 44, 'Fan Speed(RPM)': 1593, 'Fan Speed(%)': 35, 'Core Clock(MHz)': 1284, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 100, 'Total Power(W)': 269, 'Device Utilization %': 99, '_t': 9.3}
+{'Temperature(C)': 44, 'Fan Speed(RPM)': 1592, 'Fan Speed(%)': 35, 'Core Clock(MHz)': 1284, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 100, 'Total Power(W)': 269, 'Device Utilization %': 99, '_t': 9.9}
+{'Temperature(C)': 45, 'Fan Speed(RPM)': 1593, 'Fan Speed(%)': 35, 'Core Clock(MHz)': 1284, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 100, 'Total Power(W)': 270, 'Device Utilization %': 99, '_t': 10.6}
+{'Temperature(C)': 45, 'Fan Speed(RPM)': 1605, 'Fan Speed(%)': 36, 'Core Clock(MHz)': 1284, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 100, 'Total Power(W)': 271, 'Device Utilization %': 99, '_t': 11.2}
+{'Temperature(C)': 45, 'Fan Speed(RPM)': 1619, 'Fan Speed(%)': 36, 'Core Clock(MHz)': 1284, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 100, 'Total Power(W)': 271, 'Device Utilization %': 99, '_t': 11.9}
+{'Temperature(C)': 46, 'Fan Speed(RPM)': 1622, 'Fan Speed(%)': 36, 'Core Clock(MHz)': 1284, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 100, 'Total Power(W)': 271, 'Device Utilization %': 99, '_t': 12.5}
+{'Temperature(C)': 46, 'Fan Speed(RPM)': 1622, 'Fan Speed(%)': 36, 'Core Clock(MHz)': 1284, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 100, 'Total Power(W)': 272, 'Device Utilization %': 99, '_t': 13.2}
+{'Temperature(C)': 46, 'Fan Speed(RPM)': 1622, 'Fan Speed(%)': 36, 'Core Clock(MHz)': 1284, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 100, 'Total Power(W)': 269, 'Device Utilization %': 99, '_t': 13.8}
+{'Temperature(C)': 47, 'Fan Speed(RPM)': 1623, 'Fan Speed(%)': 36, 'Core Clock(MHz)': 1284, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 100, 'Total Power(W)': 273, 'Device Utilization %': 99, '_t': 14.4}
+{'Temperature(C)': 47, 'Fan Speed(RPM)': 1621, 'Fan Speed(%)': 36, 'Core Clock(MHz)': 1284, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 100, 'Total Power(W)': 273, 'Device Utilization %': 99, '_t': 15.0}
+{'Temperature(C)': 47, 'Fan Speed(RPM)': 1634, 'Fan Speed(%)': 36, 'Core Clock(MHz)': 1284, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 100, 'Total Power(W)': 273, 'Device Utilization %': 99, '_t': 15.7}
+{'Temperature(C)': 48, 'Fan Speed(RPM)': 1650, 'Fan Speed(%)': 36, 'Core Clock(MHz)': 1284, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 100, 'Total Power(W)': 270, 'Device Utilization %': 99, '_t': 16.3}
+{'Temperature(C)': 49, 'Fan Speed(RPM)': 1648, 'Fan Speed(%)': 36, 'Core Clock(MHz)': 1284, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 100, 'Total Power(W)': 288, 'Device Utilization %': 99, '_t': 16.9}
+{'Temperature(C)': 49, 'Fan Speed(RPM)': 1648, 'Fan Speed(%)': 36, 'Core Clock(MHz)': 1284, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 100, 'Total Power(W)': 285, 'Device Utilization %': 99, '_t': 17.6}
+{'Temperature(C)': 49, 'Fan Speed(RPM)': 1646, 'Fan Speed(%)': 36, 'Core Clock(MHz)': 1284, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 100, 'Total Power(W)': 288, 'Device Utilization %': 98, '_t': 18.2}
+{'Temperature(C)': 49, 'Fan Speed(RPM)': 1647, 'Fan Speed(%)': 36, 'Core Clock(MHz)': 1284, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 100, 'Total Power(W)': 296, 'Device Utilization %': 99, '_t': 18.9}
+{'Temperature(C)': 50, 'Fan Speed(RPM)': 1646, 'Fan Speed(%)': 36, 'Core Clock(MHz)': 1283, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 100, 'Total Power(W)': 305, 'Device Utilization %': 99, '_t': 19.5}
+{'Temperature(C)': 50, 'Fan Speed(RPM)': 1662, 'Fan Speed(%)': 37, 'Core Clock(MHz)': 1284, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 100, 'Total Power(W)': 286, 'Device Utilization %': 99, '_t': 20.1}
+{'Temperature(C)': 51, 'Fan Speed(RPM)': 1674, 'Fan Speed(%)': 37, 'Core Clock(MHz)': 1272, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 100, 'Total Power(W)': 306, 'Device Utilization %': 99, '_t': 20.9}
+{'Temperature(C)': 51, 'Fan Speed(RPM)': 1677, 'Fan Speed(%)': 37, 'Core Clock(MHz)': 1284, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 100, 'Total Power(W)': 287, 'Device Utilization %': 99, '_t': 21.5}
+{'Temperature(C)': 51, 'Fan Speed(RPM)': 1680, 'Fan Speed(%)': 37, 'Core Clock(MHz)': 1284, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 100, 'Total Power(W)': 279, 'Device Utilization %': 99, '_t': 22.1}
+{'Temperature(C)': 47, 'Fan Speed(RPM)': 1697, 'Fan Speed(%)': 37, 'Core Clock(MHz)': 1282, 'Memory Clock(MHz)': 1750, 'GPU Activity(%)': 100, 'Total Power(W)': 163, 'Device Utilization %': 99, '_t': 22.8}
+{'Temperature(C)': 46, 'Fan Speed(RPM)': 1714, 'Fan Speed(%)': 37, 'Core Clock(MHz)': 1284, 'Memory Clock(MHz)': 1750, 'GPU Activity(%)': 100, 'Total Power(W)': 152, 'Device Utilization %': 99, '_t': 23.4}
+{'Temperature(C)': 46, 'Fan Speed(RPM)': 1718, 'Fan Speed(%)': 37, 'Core Clock(MHz)': 1284, 'Memory Clock(MHz)': 1750, 'GPU Activity(%)': 100, 'Total Power(W)': 154, 'Device Utilization %': 99, '_t': 24.1}
+{'Temperature(C)': 46, 'Fan Speed(RPM)': 1745, 'Fan Speed(%)': 38, 'Core Clock(MHz)': 1284, 'Memory Clock(MHz)': 1750, 'GPU Activity(%)': 100, 'Total Power(W)': 160, 'Device Utilization %': 99, '_t': 24.7}
+{'Temperature(C)': 46, 'Fan Speed(RPM)': 1748, 'Fan Speed(%)': 38, 'Core Clock(MHz)': 1284, 'Memory Clock(MHz)': 1750, 'GPU Activity(%)': 98, 'Total Power(W)': 161, 'Device Utilization %': 99, '_t': 25.4}
+{'Temperature(C)': 46, 'Fan Speed(RPM)': 1725, 'Fan Speed(%)': 37, 'Core Clock(MHz)': 1284, 'Memory Clock(MHz)': 1750, 'GPU Activity(%)': 100, 'Total Power(W)': 159, 'Device Utilization %': 99, '_t': 26.0}
+{'Temperature(C)': 44, 'Fan Speed(RPM)': 1727, 'Fan Speed(%)': 37, 'Core Clock(MHz)': 1273, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 2, 'Total Power(W)': 102, 'Device Utilization %': 75, '_t': 26.6}
+{'Temperature(C)': 41, 'Fan Speed(RPM)': 1749, 'Fan Speed(%)': 37, 'Core Clock(MHz)': 1183, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 0, 'Total Power(W)': 75, 'Device Utilization %': 1, '_t': 27.3}
+{'Temperature(C)': 40, 'Fan Speed(RPM)': 1752, 'Fan Speed(%)': 37, 'Core Clock(MHz)': 1184, 'Memory Clock(MHz)': 300, 'GPU Activity(%)': 11, 'Total Power(W)': 71, 'Device Utilization %': 1, '_t': 27.9}

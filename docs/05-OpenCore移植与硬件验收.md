@@ -1,0 +1,226 @@
+# 05 · OpenCore 移植、验收与硬件巡检
+
+> 目标：EFI 从 U 盘搬进内置硬盘的 ESP，拔掉 U 盘也能正常启动；
+> 然后逐个确认硬件。板载声卡 ALC897 的修复与验证记录在本篇 §4.1。
+
+---
+
+## 一、最终 EFI 配置要点
+
+| 项 | 值 |
+|---|---|
+| 引导 | OpenCore **1.0.7**（`ocvalidate` 无问题） |
+| SMBIOS | `iMacPro1,1` |
+| Kexts | Lilu 1.7.2、WhateverGreen 1.7.0、VirtualSMC（SMCProcessor / SMCSuperIO）、AppleALC 1.9.7、RealtekRTL8111 2.4.3、USBMap、CPUFriend + CPUFriendDataProvider、IOSkywalkFamily 1.2.0、IO80211FamilyLegacy 1.0.0（含 AirPortBrcmNIC）、AMFIPass 1.4.1 |
+| ACPI | `SSDT-DNVMe.aml`（屏蔽 M.2 NVMe，见下）+ `SSDT-HPET.aml`（FixHPET，修声卡，见 §4.1）；`ACPI → Patch` 4 条：HPET `_STA→XSTA`、`_CRS→XCRS`、RTC 去 IRQ 8、TMR 去 IRQ 0 |
+| boot-args | `npci=0x2000 revpatch=sbvmm ipc_control_port_options=0 -amfipassbeta` |
+| NVRAM | `csr-active-config = 03080000`；`SecureBootModel = Disabled` |
+| DeviceProperties | 声卡 `PciRoot(0x0)/Pci(0x1B,0x0)` → `layout-id=63000000`（99，华南金牌 QD4 布局）；`PciRoot(0x0)/Pci(0x1C,0x0)` 保留 built-in 属性；**已删除显卡的 `device-id=df670000` 注入** |
+| Kernel → Block | `com.apple.iokit.IOSkywalkFamily`（Exclude，24.0.0~24.99.99） |
+| Kernel → Quirks | `XhciPortLimit=0`（用 USBMap 端口映射，不靠解除限制） |
+
+为什么删掉显卡 `device-id` 注入？因为它只让 framebuffer 加载，Metal 加速器实例仍是 0；真正起作用的是 VBIOS 改出的 67DF（见文档 03）。删掉后 `system_profiler SPDisplaysDataType` 里看到的还是 RX 570 + Metal，证明不依赖注入。
+
+---
+
+## 二、把 EFI 搬进内置硬盘（ESP 新建实录）
+
+### 2.1 事前状态
+
+内置 Fanxiang S100PRO 1 TB（`disk0`）：
+
+| 分区 | 内容 | 大小 |
+|---|---|---|
+| disk0s1 | Windows NTFS（Microsoft Basic Data） | 755.8 GB |
+| disk0s2 | APFS 容器（macOS） | 原 268.4 GB |
+
+**没有 ESP，也没有未分配空间。**
+
+### 2.2 操作步骤
+
+1. 在线缩小 APFS 容器：268.4 GB → 267.5 GB（267,499,999,232 字节），腾出空间；
+2. 在磁盘尾部新建 **800 MB EFI System Partition**：
+   - 分区类型必须用 GPT 类型 UUID `C12A7328-F81F-11D2-BA4B-00A0C93EC93B`（`diskutil` 里写成 `%C12A7328-…%` 形式）并指定 `%noformat%`；
+   - **不能用 `diskutil eraseVolume FAT32 EFI`**：它会把分区类型改成 Microsoft Basic Data（而且分区编号还会跳），系统/Win 都不认；
+   - 新分区编号最终是 **disk0s3**；
+3. 手工在 `disk0s3` 上创建 FAT32 文件系统，卷名 `ESP`：
+
+   ```bash
+   newfs_msdos -F 32 -v ESP /dev/disk0s3
+   ```
+
+   注意：**只格式化，不改分区类型**；
+4. 挂载。`diskutil mount disk0s3` 可能因为 msdosfs 模块未加载而失败，用：
+
+   ```bash
+   sudo /sbin/mount_msdos /dev/disk0s3 /tmp/esp_mnt
+   ```
+
+5. 把 U 盘 VTOYEFI 上的完整 EFI 用 `ditto` 复制到 `/tmp/esp_mnt/EFI`；
+6. 逐文件校验 SHA-256：**134 个文件，与 U 盘 EFI 完全一致**；
+7. `diskutil unmount` 卸载，重启进 BIOS 选内置盘 UEFI 项。
+
+### 2.3 踩过的坑
+
+| 坑 | 现象 | 解决 |
+|---|---|---|
+| `diskutil addPartition disk0s2 EFI ESP 800M` | 报 EFI 类型非法 | 用 GPT 类型 UUID + `%noformat%` |
+| `diskutil eraseVolume FAT32 EFI disk0s3` | 分区类型变成 Microsoft Basic Data，编号变 disk0s4 | 删掉重新按 EFI 类型建，用 `newfs_msdos` 只格式化 |
+| `diskutil mount disk0s3` | 挂载失败 | `/sbin/mount_msdos` 手工挂载 |
+| `gpt remove/add` 直接改分区表 | 被系统拒绝 | 放弃，改用 `diskutil` |
+| 沙箱里执行挂载 | 需要管理员权限、脚本含中文路径报错 | 把脚本拷到 `/tmp` 再 `osascript ... with administrator privileges` 执行 |
+
+### 2.4 验证结果
+
+- 启动项 `boot-device-path` 指向内置盘 ESP（不是 U 盘）；
+- **拔掉 U 盘重启仍能正常进 macOS**；
+- U 盘的 VTOYEFI 分区作为回退方案（想回退时开机选 U 盘启动即可）；12-25 已与内置盘 ESP 同步为最新版（layout-id=99 + SSDT-HPET，135 文件 SHA-256 一致），旧版备份在 U 盘 `X99-EFI-backup-2026-12-25/EFI-before-hpet-sync/`；
+- EFI 备份位置：
+  - 工作盘/ U 盘：`X99-EFI-backup-2026-12-24/`（EFI-original、EFI-OCLP-Wireless）
+  - `X99-EFI-backup-2026-12-25/`（EFI-final-67DF-no-inject、config.plist.with-device-id）
+  - 本机 `gpu-fix/efi-backup/`（改前/改后的 config.plist 与最终 EFI）
+
+---
+
+## 三、Metal 验收
+
+### 3.1 系统级检查
+
+```bash
+system_profiler SPDisplaysDataType
+# → AMD Radeon RX 570，Metal 支持：Metal 2，VRAM 8 GB
+
+ioreg -r -c AMDEllesmereGraphicsAccelerator -l | head
+# → 能看到加速器节点（本机 10 个实例）
+
+kmutil showloaded | grep -iE 'WhateverGreen|Lilu|AMDRadeon'
+# → 均正常加载
+```
+
+`MTLCreateSystemDefaultDevice()` 返回非空（见压测输出第一行 `METAL_DEVICE: AMD Radeon RX 570`）。
+
+> **关于 Metal 版本（2026-12-25 查证）**：系统 `system_profiler` 报告的是 **Metal 2**，不是 Metal 3。
+> 用 Swift 实测：`device.supportsFamily(.metal3) == false`，`supportsFamily(.mac2) == true`、`supportsFamily(.common3) == true`。
+> 这是 Polaris（RX 570/580）架构在 macOS 上的能力上限，并非驱动没配好；Metal 2 的完整计算管线足以跑满这张卡的算力（3.401 TFLOPS）。
+
+### 3.2 压测工具
+
+- [`scripts/metal_stress.swift`](../scripts/metal_stress.swift)：纯 Swift + Metal 命令行程序
+  - 20 秒计算压测：循环 dispatch 浮点运算，累计并校验结果是否 finite；
+  - 4 秒显存压力：两块 512 MB buffer 来回 blit 拷贝；
+  - 输出 TFLOPS、GB/s、错误数。
+- [`scripts/run_metal_stress.py`](../scripts/run_metal_stress.py)：拉起 Swift 程序，同时每 0.5 秒用 `ioreg` 抓 GPU 温度/频率/风扇/功耗/占用，最后汇总时间线保存到 `metal_stress_result.txt`。
+
+运行：
+
+```bash
+python3 scripts/run_metal_stress.py
+```
+
+### 3.3 结果（删除 device-id 注入后复测，2026-12-25）
+
+| 指标 | 结果 |
+|---|---|
+| Metal 设备 | AMD Radeon RX 570，非 headless，非低功耗 |
+| 最大工作集 | 8192 MB |
+| 计算线程组上限 | 1024 |
+| 20 s 计算 | 495 dispatch，**3.401 TFLOPS**，**0 错误**，结果全 finite |
+| 显存拷贝 | 605 次，**162.2 GB/s**，校验无错误 |
+| 温度 | 26 → 峰值 51 → 回落到 40 °C |
+| 核心频率 | 1284 MHz 全程稳定（个别 1272~1273） |
+| 风扇 | 1560 → 1752 RPM |
+| 传感器功耗读数 | 空载 37 W，负载 235~306 W（IOAccelerator 估算值，仅参考趋势） |
+
+完整输出见 [`data/metal_stress_result.txt`](../data/metal_stress_result.txt)。
+
+> 首测（EFI 还留着 device-id 注入、且从 U 盘引导）为 3.13 TFLOPS / 160 GB/s；复测为 3.401 TFLOPS / 162.2 GB/s。前后一致，说明性能来自真 67DF VBIOS，而非注入。
+
+---
+
+## 四、硬件巡检（2026-12-25）
+
+方法：`system_profiler SP*`、`ioreg -a -l -w0` 经 Python plistlib 解析、`kmutil showloaded`、`log show --last boot`、`pmset`；音频用 `docs/06` 里的小工具。
+
+| 部件 | 状态 | 依据 |
+|---|---|---|
+| 显卡 | ✅ RX 570 67DF，Metal 2，8 GB | 见上 |
+| HDMI 音频 | ✅ | `F24B22F` AppleGFXHDA 正常 |
+| Wi-Fi | ✅ BCM4360 5 GHz | `en1` 已连接，吞吐正常 |
+| 蓝牙 | ✅ BCM20702B0，固件 v150 | `SPBluetoothDataType` |
+| 有线网卡 | ✅ RTL8111 | 驱动 `RealtekRTL8111 2.4.3` 加载，`en0` 拿到 DHCP |
+| SATA | ✅ Fanxiang SSD + WD HDD，均 6 Gbps | `SPNVMeDataType` / `SPSerialATADataType` |
+| CPU 电源管理 | ✅ XCPM mode=1，`X86PlatformPlugin` 已加载 | IORegistry 与 `kmutil showloaded` |
+| SMC | ✅ VirtualSMC + SMCProcessor + SMCSuperIO | `kmutil showloaded` |
+| USB 映射 | ✅ USBMap 15 端口生效 | `ports` HS01/02/03/04/05/07/08/09/12 + SS01~SS06；`port-count=0x15` |
+| USB 音频 | ✅ USB 喇叭 BT66 / USB 电容麦 | 见 `06-音频与USB排查.md` |
+| 板载声卡 ALC897 | ✅ **已修复** | `layout-id=99` + `SSDT-HPET`；`AppleHDAController@1B` registered/matched，codec `0x10ec0897`，5 个 `AppleHDAEngine`，见 §4.1 |
+| M.2 NVMe | ⛔ **故意屏蔽** | Micron 2200S `1344:5410`，SSDT 伪 class-code 让 `IONVMeFamily` 不绑定 |
+| USB 3.0 | ⚠️ **未实测** | 当前所有外设都在 EHCI（`EHC1/EHC2`），XHCI 无设备；历史 USB 3.0 U 盘只跑 480 Mb/s |
+| 处理器名称 | ⚠️ 显示 Unknown | SMBIOS `ProcessorType` 未设，仅外观 |
+
+### 4.1 板载 ALC897：从「无声」到修好（12-25）
+
+**症状**：`HDEF@1B`（8086:8d20）存在，`AppleALC 1.9.7` 与 `Lilu` 都已加载，但
+`AppleHDAController@1B` 与 `IOHDACodecDevice@1B,0` 都是 `!matched`，
+`AppleHDA` 主 kext 没加载，`AppleHDAEngine` 为 0，`SPAudioDataType` 里只有 HDMI 与 USB。
+
+**走过的弯路（每一步都重启验证过）**：
+
+| 注入 | 结果 | 原因 |
+|---|---|---|
+| `layout-id=7`（原配置） | ❌ | 7 不在 AppleALC 1.9.7 的 ALC897 支持列表里 |
+| `layout-id=31` | ❌ | 31 是 **MSI X670E GAMING WIFI** 的布局，不对板 |
+| `layout-id=99` | ❌ | 99 是 **华南金牌 HUANANZHI QD4** 的布局，选对了，但仍不匹配 |
+
+到这一步才意识到：ioreg 里 `alc-layout-id` 确实已经是 `0x63`（99），但 **`AppleHDAController@1B` 一直是 `!matched`**——
+**问题不在 layout，而是控制器根本没起来**，换哪个布局都不会有反应。
+
+**真正的原因：X99 老平台的 HPET / RTC IRQ 冲突**：
+
+1. 写了个几十行的 IOKit 小工具，从 `AppleACPIPlatformExpert` 的 `ACPI Tables` 属性导出 DSDT 与全部 SSDT，用 iasl 反编译；
+2. DSDT 里看到：`HPET` 没有任何 `IRQ` 声明，而 `RTC` 占着 IRQ 8、`TMR` 占着 IRQ 0——典型的老平台 ACPI；
+3. `AppleHDAController` 因 IRQ 资源冲突无法注册（`!matched`），编解码器与引擎自然全部缺席。
+
+**修复（SSDTTime FixHPET，针对本机 DSDT 生成）**：
+
+- 新增 `EFI/OC/ACPI/SSDT-HPET.aml`：为 macOS 补上 HPET 的 `IRQ 0,8` 与 `_STA`；
+- `config.plist → ACPI → Add` 追加该项；
+- `config.plist → ACPI → Patch` 追加 4 条二进制补丁（在 DSDT 里各只匹配 1 处）：
+  - HPET `_STA` → `XSTA`
+  - HPET `_CRS` → `XCRS`
+  - RTC 去掉 IRQ 8
+  - TMR 去掉 IRQ 0
+- `ocvalidate 1.0.7` 通过。
+
+**重启后的验证（不插耳机也能做的判据）**：
+
+| 判据 | 修复前 | 修复后 |
+|---|---|---|
+| `AppleHDAController@1B` | `!registered, !matched` | `registered, matched, active` |
+| `IOHDACodecDevice@1B,0` | 属性为空 | `IOHDACodecVendorID=0x10ec0897`（ALC897） |
+| `AppleHDA` 主 kext | 未加载 | `com.apple.driver.AppleHDA 600.2` 已加载 |
+| 音频引擎 | 0 | `AppleHDAEngineOutput`×2（Built-in Speaker / Headphone）+ `AppleHDAEngineInput`×3 |
+| `SPAudioDataType` | 只有 HDMI 与 USB | 多出 Built-in Speaker、Built-in Headphone、Built-in Microphone、2× Built-in Line Input |
+
+再用 `scripts/audio-output.swift` 做了一次"无声验收"：把默认输出临时切到 **Built-in Speaker（ID 93）** 播放测试音，
+`ioreg` 里该引擎的 `IOAudioEngineState` 从 0 变成 **1（运行）**，播放结束恢复；随后把默认输出切回 USB 喇叭 `BT66`。
+这证明 CoreAudio 已能把音频流送进板载控制器（DMA + codec verbs 正常）。物理发声只差最后一段 DAC → 运放 → 3.5 mm 插孔，
+接上耳机或有源音箱即可听到；**不插耳机也能确认驱动层已修好**。
+
+> 附注：ioreg 里 HDEF 的 `layout-id` 属性仍显示 `7`，那是 AppleALC 报给 AppleHDA 的占位值；它真正用来加载布局的是
+> `alc-layout-id=0x63`（99）。判断布局有没有生效，看引擎是否建立（这里 5 个引擎全部出现）。
+
+### 4.2 为什么要「屏蔽」NVMe
+
+- 插在 M.2 位的是一块 **Micron 2200S**（`1344:5410`，PCIe Gen3 x4）；这型号在 macOS 黑苹果社区属于不兼容黑名单（`IONVMeFamily` 一绑定就可能内核 panic）；
+- `OC/ACPI/SSDT-DNVMe.aml` 对 `_SB.PCI0.BR1B.H000` 注入 `_DSM`，把 `class-code` 伪造成 `ff080100`，`IONVMeFamily` 看到不认识的类就不绑定；
+- 这是**有意为之，不能删**。系统盘是 SATA 的 Fanxiang SSD，不依赖这块 NVMe。
+
+---
+
+## 五、日常维护提醒
+
+- macOS 小版本更新后：先用 U 盘/备份 EFI，升级完重新跑 OCLP 根补丁（Wi-Fi）。
+- 改 `config.plist` 后用 `ocvalidate` 对齐版本再重启；改前备份。
+- 启动时如果长时间黑屏，等 30 秒看是否自恢复；反复失败就进 U 盘 EFI 或改回备份配置。
+- 想回退显卡到 Windows 可用状态：Windows 下跑 `Restore-STOCK-VBIOS.cmd`，再把 EFI 的 device-id 注入加回去（备份里有）。
