@@ -37,6 +37,7 @@
 | 有线 | Realtek RTL8111，千兆，正常 | `RealtekRTL8111 2.4.3` |
 | 电源管理 | XCPM mode=1，`X86PlatformPlugin` 已加载 | `kmutil showloaded`、IORegistry |
 | CPU 性能 | Geekbench 6 单核 **661** / 多核 **4333**（超线程已开，28 线程）；低于同型号参考 930–1150 / 6700–8000，**睿频未完全生效**，属已知限制 | [`/v6/cpu/19637403`](https://browser.geekbench.com/v6/cpu/19637403)；分析见 `docs/05` §4.3 |
+| GPU 性能 | Geekbench 6 Compute (**OpenCL**) **33769**；识别为 AMD Radeon RX 570，32 CU，最高频率 1284 MHz，8 GB，成绩正常 | [`/v6/compute/7027032`](https://browser.geekbench.com/v6/compute/7027032)；分析见 `docs/05` §4.4 |
 | 音视频 | HDMI 音频正常；USB 喇叭 / USB 电容麦正常 | `docs/06-音频与USB排查.md` |
 | 声卡 | 板载 ALC897 **已修复**：`layout-id=99` + `SSDT-HPET`，Built-in Speaker / Headphone / Line In / Mic 全部枚举 | `SPAudioDataType`；`AppleHDA` 600.2 已加载；过程见 `docs/05` §4.1 |
 | 屏蔽项 | M.2 NVMe Micron 2200S **故意屏蔽**（macOS 不兼容会 panic） | `SSDT-DNVMe.aml` |
@@ -112,7 +113,7 @@
 │   ├── metal_stress_result.txt         ← 删注入后复测的完整原始输出
 │   ├── hwinfo-5s-excerpt.txt           ← 「5 秒真男人」的 HWiNFO 关键 4 行
 │   ├── gpu-z-loop-excerpt.txt          ← GPU-Z 传感器日志摘录
-│   ├── geekbench6-excerpt.txt          ← Geekbench 6 CPU/Compute 成绩摘录与参考值
+│   ├── geekbench6-excerpt.txt          ← Geekbench 6 CPU 与 GPU(Compute/OpenCL) 成绩摘录与参考值
 │   └── SHA256SUMS                      ← 关键文件哈希
 ├── archive/
 │   ├── reports/显卡锁频排查报告-2026-08-29.md  ← 完整原文（含大结局）

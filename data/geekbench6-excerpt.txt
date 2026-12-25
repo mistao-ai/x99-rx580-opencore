@@ -26,8 +26,23 @@ Geekbench 6.7.1 (macOS, AVX2) — Xeon E5-2680 v4 @ 2.40 GHz，32 GB DDR4，iMac
     Multi-Core  : 约 6700 ~ 8000
     → 实测分别为参考区间的 ~60-70% 与 ~55-65%
 
-[附带] Geekbench 6 Compute (OpenCL) 33769 — https://browser.geekbench.com/v6/compute/7027032
-    识别为 AMD Radeon RX 570（32 CU），正常偏上（按 36CU RX 580 均分折算后参考约 31.3k）
+[3] 2026-12-25 14:05 (CST) — Geekbench 6 Compute (OpenCL)，GPU 成绩
+    https://browser.geekbench.com/v6/compute/7027032
+    Geekbench 6.7.1 for macOS AVX2，iMacPro1,1，macOS 15.7.5 (24G624)，32 GB
+    OpenCL Platform : Apple
+    Device          : AMD Radeon RX 570
+    Compute Units   : 32        Maximum Frequency : 1284 MHz
+    Device Memory   : 8.00 GB
+    OpenCL Score    : 33769
+      Background Blur    16545   (68.5 images/sec)
+      Face Detection     11863   (38.7 images/sec)
+      Horizon Detection  32686   (1.02 Gpixels/sec)
+      Edge Detection     41106   (1.52 Gpixels/sec)
+      Gaussian Blur      38503   (1.68 Gpixels/sec)
+      Feature Matching    7467   (294.4 Mpixels/sec)
+      Stereo Matching   183639   (174.6 Gpixels/sec)
+      Particle Physics  121453   (5345.2 FPS)
+    → macOS 上 Geekbench 6 Compute 走 OpenCL（不是 Metal）；与本仓库 Metal 压测 3.401 TFLOPS 互相印证
 
 [频率探针] 自写 dependent-add 循环实测（非精确仪器，仅供定性）
     单线程多在 2.1 ~ 2.8 GHz（基频 2.4 GHz 附近），偶见 ~3.3 GHz 但不持续

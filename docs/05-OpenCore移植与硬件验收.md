@@ -261,6 +261,40 @@ E5-2680 v4 是 14 核 28 线程、基频 2.4 GHz、单核睿频 3.3 GHz。在 ma
 - 「关于本机」处理器显示 Unknown：SMBIOS `ProcessorType` 未设，纯外观问题；
 - 系统空闲时 `load average` 偏高是已知现象（Spotlight 索引、OCLP 根补丁后重建缓存等），跑分时建议等几分钟再测。
 
+### 4.4 GPU 性能：Geekbench 6 Compute（OpenCL，12-25 实测）
+
+GPU 侧同样用 Geekbench 6.7.1 跑了一轮，结果如下（早于当天开启超线程后的 CPU 复测；超线程不影响 GPU 成绩）。
+
+**识别信息**
+
+| 项目 | 结果 |
+|---|---|
+| 平台 / 系统 | macOS 15.7.5 (24G624)，iMacPro1,1，32 GB DDR4 |
+| 计算 API | OpenCL（macOS 上 Geekbench 6 Compute 默认走 OpenCL，**不是 Metal**） |
+| 设备 | **AMD Radeon RX 570**，32 CU，最高频率 1284 MHz，显存 8 GB |
+
+**成绩**
+
+| 项目 | 分数 | 吞吐 |
+|---|---|---|
+| **OpenCL Score** | **33769** | — |
+| Background Blur | 16545 | 68.5 images/sec |
+| Face Detection | 11863 | 38.7 images/sec |
+| Horizon Detection | 32686 | 1.02 Gpixels/sec |
+| Edge Detection | 41106 | 1.52 Gpixels/sec |
+| Gaussian Blur | 38503 | 1.68 Gpixels/sec |
+| Feature Matching | 7467 | 294.4 Mpixels/sec |
+| Stereo Matching | 183639 | 174.6 Gpixels/sec |
+| Particle Physics | 121453 | 5345.2 FPS |
+
+结果链接：[`browser.geekbench.com/v6/compute/7027032`](https://browser.geekbench.com/v6/compute/7027032)；原始数据见 [`data/geekbench6-excerpt.txt`](../data/geekbench6-excerpt.txt)。
+
+**结论**
+
+- 系统认出的就是改过 VBIOS 的 **RX 570（32 CU）**，最高频率 **1284 MHz**，与 §3.3 Metal 压测里全程稳定的 1284 MHz 完全一致——**没有「5 秒真男人」式的锁频**。
+- OpenCL 33769 与自写 Metal 压测 **3.401 TFLOPS** 属于同一性能档位，两条计算路径（OpenCL / Metal）都能吃满，互相印证。
+- 注意口径：macOS 上 GB6 Compute 是 OpenCL；本仓库的 3.401 TFLOPS 是 Metal。要跟 Windows 成绩对比，请对齐 API（OpenCL 对 OpenCL / Vulkan 对 Vulkan），不要跨 API 直接比。
+
 ---
 
 ## 五、日常维护提醒
