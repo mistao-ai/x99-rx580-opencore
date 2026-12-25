@@ -216,6 +216,51 @@ python3 scripts/run_metal_stress.py
 - `OC/ACPI/SSDT-DNVMe.aml` 对 `_SB.PCI0.BR1B.H000` 注入 `_DSM`，把 `class-code` 伪造成 `ff080100`，`IONVMeFamily` 看到不认识的类就不绑定；
 - 这是**有意为之，不能删**。系统盘是 SATA 的 Fanxiang SSD，不依赖这块 NVMe。
 
+### 4.3 CPU 性能：超线程与睿频（12-25 实测，已知限制）
+
+E5-2680 v4 是 14 核 28 线程、基频 2.4 GHz、单核睿频 3.3 GHz。在 macOS 下用 Geekbench 6 实测，分数明显低于同型号参考值，专门查了一轮。
+
+**两次实测对比**（Geekbench 6.7.1，iMacPro1,1，macOS 15.7.5，32 GB DDR4）
+
+| 项目 | ① HT 关（12-25 上午） | ② HT 开（12-25 改 BIOS 后） | 同型号参考（14C/28T） |
+|---|---|---|---|
+| 逻辑线程 | 14 | **28** | 28 |
+| 单核 | 604 | **661** | 约 930 ~ 1150 |
+| 多核 | 3703 | **4333** | 约 6700 ~ 8000 |
+| 结果链接 | `/v6/cpu/19637193` | `/v6/cpu/19637403` | — |
+
+原始子项成绩见 [`data/geekbench6-excerpt.txt`](../data/geekbench6-excerpt.txt)。
+
+**结论**
+
+- 打开超线程后多核 3703 → 4333（+17%），系统正确识别 28 线程；单核 604 → 661（+9%）。
+- 但仍只有参考区间的 ~60–70%（单核）与 ~55–65%（多核），**缺口来自 Turbo 睿频没有稳定兑现**。
+- 自写的 dependent-add 循环探针实测：单线程多在 **2.1 ~ 2.8 GHz**（贴着基频 2.4 GHz），偶见 ~3.3 GHz 但无法持续（属于粗略定性测量，系统后台任务会干扰读数）。
+- 这台机器日常使用、Metal 压测（3.4 TFLOPS）与视频都正常，属于「跑分不漂亮但干活够用」的已知未解项，不是故障。
+
+**已排除的项**
+
+| 检查 | 结果 |
+|---|---|
+| BIOS 开关 | Turbo 本来已是 Enabled；本轮只把 Hyper-Threading 从 Disabled 改 Enabled，同时开了 Above 4G Decoding、关了 VT-d |
+| XCPM | `machdep.xcpm.mode=1`、`vectors_loaded_count=1`、`hard_plimit_max_100mhz_ratio=33`（3.3 GHz 上限）、`bootpst=33` |
+| X86PlatformPlugin | 已加载，PStates 800 ~ 3300 MHz 共 26 档 |
+| 热节流 | `pmset -g therm`：`CPU_Speed_Limit=100`，无节流 |
+| EFI 配置 | `SSDT-PLUG.aml` 已启用（路径 `\_SB_.SCK0.CP00`）、`plugin-type=1`、`AppleXcpmExtraMsrs=True`、`ProvideCurrentCpuInfo=True`、CPUID 伪装 Broadwell-U（`Cpuid1Data=d4060300`）、`AppleXcpmForceBoost=False` |
+| 内存 | 2×16 GB DDR4-2400，双通道（NODE1/DIMM_B1 + NODE2/DIMM_D1）；参考成绩同样是双通道，不是瓶颈 |
+
+**可能的方向（均未验证，仅供后来者参考）**
+
+- `Kernel → Quirks → AppleXcpmForceBoost = True`：强制最高倍频，代价是功耗、温度与噪音上升；
+- CPU 变频数据定制（CPUFriend + CPUFriendDataProvider），按 Broadwell-EP 的 frequency vectors 生成；
+- 换 SMBIOS（`iMacPro1,1` → `MacPro7,1`）观察睿频行为是否变化；
+- 进 Windows 用 HWiNFO 看有效频率：确认是 BIOS 没给到 3.3 GHz，还是 macOS 侧没请求。
+
+**顺手记录的其它可见现象**
+
+- 「关于本机」处理器显示 Unknown：SMBIOS `ProcessorType` 未设，纯外观问题；
+- 系统空闲时 `load average` 偏高是已知现象（Spotlight 索引、OCLP 根补丁后重建缓存等），跑分时建议等几分钟再测。
+
 ---
 
 ## 五、日常维护提醒

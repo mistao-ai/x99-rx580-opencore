@@ -36,6 +36,7 @@
 | 蓝牙 | BCM20702B0，固件 v150，正常 | `system_profiler SPBluetoothDataType` |
 | 有线 | Realtek RTL8111，千兆，正常 | `RealtekRTL8111 2.4.3` |
 | 电源管理 | XCPM mode=1，`X86PlatformPlugin` 已加载 | `kmutil showloaded`、IORegistry |
+| CPU 性能 | Geekbench 6 单核 **661** / 多核 **4333**（超线程已开，28 线程）；低于同型号参考 930–1150 / 6700–8000，**睿频未完全生效**，属已知限制 | [`/v6/cpu/19637403`](https://browser.geekbench.com/v6/cpu/19637403)；分析见 `docs/05` §4.3 |
 | 音视频 | HDMI 音频正常；USB 喇叭 / USB 电容麦正常 | `docs/06-音频与USB排查.md` |
 | 声卡 | 板载 ALC897 **已修复**：`layout-id=99` + `SSDT-HPET`，Built-in Speaker / Headphone / Line In / Mic 全部枚举 | `SPAudioDataType`；`AppleHDA` 600.2 已加载；过程见 `docs/05` §4.1 |
 | 屏蔽项 | M.2 NVMe Micron 2200S **故意屏蔽**（macOS 不兼容会 panic） | `SSDT-DNVMe.aml` |
@@ -98,9 +99,9 @@
 │   ├── 02-显卡5秒真男人复盘.md           ← 8.29 排查的精华与结局
 │   ├── 03-VBIOS三字节手术.md             ← 6FDF → 67DF 实施全记录
 │   ├── 04-WiFi-OCLP修复.md              ← BCM4360 在 Sequoia 的复活
-│   ├── 05-OpenCore移植与硬件验收.md       ← ESP 迁移、巡检、压测
+│   ├── 05-OpenCore移植与硬件验收.md       ← ESP 迁移、巡检、压测、CPU 跑分（§4.3）
 │   ├── 06-音频与USB排查.md               ← USB 喇叭 / 麦克风排障
-│   └── 07-踩坑清单.md                   ← 26 条血泪教训
+│   └── 07-踩坑清单.md                   ← 27 条血泪教训
 ├── scripts/
 │   ├── vbios_patch.py                 ← 核心：三字节补丁脚本（改你自己卡的 dump）
 │   ├── remove_deviceid_inject.py       ← 从 config.plist 删除 device-id 伪装
@@ -111,6 +112,7 @@
 │   ├── metal_stress_result.txt         ← 删注入后复测的完整原始输出
 │   ├── hwinfo-5s-excerpt.txt           ← 「5 秒真男人」的 HWiNFO 关键 4 行
 │   ├── gpu-z-loop-excerpt.txt          ← GPU-Z 传感器日志摘录
+│   ├── geekbench6-excerpt.txt          ← Geekbench 6 CPU/Compute 成绩摘录与参考值
 │   └── SHA256SUMS                      ← 关键文件哈希
 ├── archive/
 │   ├── reports/显卡锁频排查报告-2026-08-29.md  ← 完整原文（含大结局）
@@ -145,8 +147,9 @@
 
 - ~~板载 ALC897 无声~~ **已修复（12-25）**：最终方案 `layout-id=99`（华南金牌 QD4 布局）+ SSDTTime FixHPET（`SSDT-HPET.aml` + 4 条 ACPI Patch）。走过的弯路与验证记录见 [`docs/05-OpenCore移植与硬件验收.md`](docs/05-OpenCore移植与硬件验收.md) §4.1。
 - **USB 3.0 未实测**：当前所有外设都在 EHCI 总线上，XHCI 下没有设备；金士顿 USB 3.0 U 盘只跑了 480 Mb/s。下次接蓝色口用 `system_profiler SPUSBDataType` 验证 5 Gb/s。
+- **CPU 睿频未完全生效（Geekbench 6 偏低）**：E5-2680 v4 在 macOS 下实测单核 661 / 多核 4333，同型号参考值是 930–1150 / 6700–8000。超线程开关已确认生效（BIOS 打开后 14 → 28 线程，多核 3703 → 4333）；BIOS Turbo 本来就是 Enabled，macOS 侧 XCPM、`X86PlatformPlugin`、`SSDT-PLUG`、`plugin-type=1`、频率档位 800–3300 MHz 都正常，也没有热节流，但自测频率只在 2.1–2.8 GHz 徘徊、摸不到持续的 3.3 GHz。**不影响日常使用与 Metal 压测**，是这套 X99 + OpenCore 组合目前的已知限制；排查过程与可选方向见 [`docs/05-OpenCore移植与硬件验收.md`](docs/05-OpenCore移植与硬件验收.md) §4.3。
 - **「关于本机」处理器显示 Unknown**：SMBIOS 的 `ProcessorType` 未设，仅外观问题。
-- **Windows 下装 AMD 驱动报 Code 43**：改过签名的 VBIOS 触发驱动签名校验，属预期；不影响 macOS（以及 Linux 的 `amdgpu`）。
+- **Windows 下装 AMD 驱动报 Code 43（预期行为，不是故障）**：刷过三字节的 VBIOS 动了 PCIR Device ID 与校验字节，AMD 官方驱动加载时会校验 VBIOS 签名，过不了就把设备判为异常 → 设备管理器里出现黄色感叹号 /「该设备无法启动（代码 43）」，显卡被识别为 RX 570 但 3D 加速与驱动面板不可用，只剩基本显示。**硬件没坏、驱动也没装错**；macOS（Metal 2，3.4 TFLOPS）与 Linux `amdgpu` 都没有这道签名校验，照常工作。要让卡回 Windows 正常用：在 Windows 下跑 `archive/windows-flash/Restore-STOCK-VBIOS.cmd` 刷回原厂 VBIOS（原厂 ROM 在 `archive/roms/` 本地存档，哈希见 `data/SHA256SUMS`）即可。详见 [`docs/03-VBIOS三字节手术.md`](docs/03-VBIOS三字节手术.md) §3.4。
 
 ---
 
