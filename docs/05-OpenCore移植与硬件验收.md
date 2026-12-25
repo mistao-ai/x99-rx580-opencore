@@ -10,11 +10,11 @@
 | 项 | 值 |
 |---|---|
 | 引导 | OpenCore **1.0.7**（`ocvalidate` 无问题） |
-| SMBIOS | `iMacPro1,1` |
+| SMBIOS | `iMacPro1,1`；`PlatformInfo → Generic → ProcessorType = 3841`（`0x0F01`，Xeon W 族，用于处理器名称，见 §4.5） |
 | Kexts | Lilu 1.7.2、WhateverGreen 1.7.0、VirtualSMC（SMCProcessor / SMCSuperIO）、AppleALC 1.9.7、RealtekRTL8111 2.4.3、USBMap、CpuTscSync、RestrictEvents 1.1.6、IOSkywalkFamily 1.2.0、IO80211FamilyLegacy 1.0.0（含 AirPortBrcmNIC）、AMFIPass 1.4.1 |
 | ACPI | `SSDT-DNVMe.aml`（屏蔽 M.2 NVMe，见下）+ `SSDT-HPET.aml`（FixHPET，修声卡，见 §4.1）；`ACPI → Patch` 4 条：HPET `_STA→XSTA`、`_CRS→XCRS`、RTC 去 IRQ 8、TMR 去 IRQ 0 |
-| boot-args | `npci=0x2000 revpatch=sbvmm ipc_control_port_options=0 -amfipassbeta` |
-| NVRAM | `csr-active-config = 03080000`；`SecureBootModel = Disabled` |
+| boot-args | `npci=0x2000 revpatch=sbvmm,cpuname ipc_control_port_options=0 -amfipassbeta`（`cpuname` 用于处理器名称，见 §4.5） |
+| NVRAM | `csr-active-config = 03080000`；`SecureBootModel = Disabled`；`4D1FDA02-38C7-4A6A-9CC6-4BCCA8B30102`：`revcpu = 1`、`revcpuname = Intel Xeon E5-2680 v4`（见 §4.5） |
 | DeviceProperties | 声卡 `PciRoot(0x0)/Pci(0x1B,0x0)` → `layout-id=63000000`（99，华南金牌 QD4 布局）；`PciRoot(0x0)/Pci(0x1C,0x0)` 保留 built-in 属性；**已删除显卡的 `device-id=df670000` 注入** |
 | Kernel → Block | `com.apple.iokit.IOSkywalkFamily`（Exclude，24.0.0~24.99.99） |
 | Kernel → Quirks | `XhciPortLimit=0`（用 USBMap 端口映射，不靠解除限制） |
@@ -156,7 +156,7 @@ python3 scripts/run_metal_stress.py
 | 板载声卡 ALC897 | ✅ **已修复** | `layout-id=99` + `SSDT-HPET`；`AppleHDAController@1B` registered/matched，codec `0x10ec0897`，5 个 `AppleHDAEngine`，见 §4.1 |
 | M.2 NVMe | ⛔ **故意屏蔽** | Micron 2200S `1344:5410`，SSDT 伪 class-code 让 `IONVMeFamily` 不绑定 |
 | USB 3.0 | ⚠️ **未实测** | 当前所有外设都在 EHCI（`EHC1/EHC2`），XHCI 无设备；历史 USB 3.0 U 盘只跑 480 Mb/s |
-| 处理器名称 | ⚠️ 显示 Unknown | SMBIOS `ProcessorType` 未设，仅外观 |
+| 处理器名称 | ✅ **已修复**：`Intel Xeon E5-2680 v4` | `ProcessorType=0x0F01` + `RestrictEvents` 的 `revcpu`/`revcpuname`，见 §4.5 |
 
 ### 4.1 板载 ALC897：从「无声」到修好（12-25）
 
@@ -257,7 +257,7 @@ E5-2680 v4 是 14 核 28 线程、基频 2.4 GHz、单核睿频 3.3 GHz。在 ma
 
 **顺手记录的其它可见现象**
 
-- 「关于本机」处理器显示 Unknown：SMBIOS `ProcessorType` 未设，纯外观问题；
+- 「关于本机」处理器显示 Unknown：纯外观问题，本轮已一并修复（见 §4.5）；
 - 系统空闲时 `load average` 偏高是已知现象（Spotlight 索引、OCLP 根补丁后重建缓存等），跑分时建议等几分钟再测。
 
 ### 4.4 GPU 性能：Geekbench 6 Compute（OpenCL，12-25 实测）
@@ -293,6 +293,30 @@ GPU 侧同样用 Geekbench 6.7.1 跑了一轮，结果如下（早于当天开�
 - 系统认出的就是改过 VBIOS 的 **RX 570（32 CU）**，最高频率 **1284 MHz**，与 §3.3 Metal 压测里全程稳定的 1284 MHz 完全一致——**没有「5 秒真男人」式的锁频**。
 - OpenCL 33769 与自写 Metal 压测 **3.401 TFLOPS** 属于同一性能档位，两条计算路径（OpenCL / Metal）都能吃满，互相印证。
 - 注意口径：macOS 上 GB6 Compute 是 OpenCL；本仓库的 3.401 TFLOPS 是 Metal。要跟 Windows 成绩对比，请对齐 API（OpenCL 对 OpenCL / Vulkan 对 Vulkan），不要跨 API 直接比。
+
+### 4.5 处理器名称：「Unknown」→「Intel Xeon E5-2680 v4」（12-25 已解决）
+
+**症状**：「关于本机」显示 `2.4 GHz 未知`，系统信息 → 处理器名称 `Unknown`；但 Geekbench 等工具能正常识别 E5-2680 v4，性能也不受影响。
+
+**原因**：「关于本机」不读 CPUID 品牌串，而是按 `ProcessorType`（处理器族）+ 核心数拼键，再到 `AppleSystemInfo` 的 `Processors.loctable` 里查名字。原配置 `PlatformInfo → Generic → ProcessorType = 0`，查不到键所以显示 Unknown。查本机 `Processors.loctable`：14 核的 Xeon 条目只有 `14-Core Intel Xeon W`，E5 只有 6 / 8 / 10 / 12 核，没有 14 核 E5 条目——所以先落到 Xeon W，再用 RestrictEvents 替换成完整型号。
+
+**最终改动（EFI `config.plist`，共 3 处）**
+
+| 位置 | 键 | 值 |
+|---|---|---|
+| `PlatformInfo → Generic` | `ProcessorType` | `3841`（`0x0F01`，Xeon W 族；`Automatic` 保持勾选） |
+| `NVRAM → Add → 4D1FDA02-38C7-4A6A-9CC6-4BCCA8B30102` | `revcpu` / `revcpuname` | `1` / `Intel Xeon E5-2680 v4`（21 字符，上限 48） |
+| `NVRAM → Add → 7C436110-AB2A-4BBB-A880-FE41995C9F82` | `boot-args` | `revpatch=sbvmm` → `revpatch=sbvmm,cpuname` |
+
+`RestrictEvents.kext` 1.1.6 原本就已启用；按 README 说明，8 核以上 CPU 标识必须为 `0x0F01`，所以第一处是前提。`revcpuname` 不要写进 boot-args（含空格），走 NVRAM 键即可。
+
+**验证（重启后）**
+
+- 「关于本机」：`2.4 GHz Intel Xeon E5-2680 v4`
+- `system_profiler SPHardwareDataType`：`Processor Name: Intel Xeon E5-2680 v4`
+- `sysctl -n machdep.xcpm.mode` 仍为 `1`，性能不受影响（Geekbench 6 仍为 957 / 6468）
+
+**回退**：删掉上述两个 NVRAM 键、`ProcessorType` 改回 `0`、boot-args 去掉 `,cpuname`。
 
 ---
 

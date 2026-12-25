@@ -100,7 +100,7 @@
 │   ├── 02-显卡5秒真男人复盘.md           ← 8.29 排查的精华与结局
 │   ├── 03-VBIOS三字节手术.md             ← 6FDF → 67DF 实施全记录
 │   ├── 04-WiFi-OCLP修复.md              ← BCM4360 在 Sequoia 的复活
-│   ├── 05-OpenCore移植与硬件验收.md       ← ESP 迁移、巡检、压测、CPU 跑分（§4.3）
+│   ├── 05-OpenCore移植与硬件验收.md       ← ESP 迁移、巡检、压测、CPU 跑分（§4.3）、处理器名称（§4.5）
 │   ├── 06-音频与USB排查.md               ← USB 喇叭 / 麦克风排障
 │   └── 07-踩坑清单.md                   ← 27 条血泪教训
 ├── scripts/
@@ -149,7 +149,7 @@
 - ~~板载 ALC897 无声~~ **已修复（12-25）**：最终方案 `layout-id=99`（华南金牌 QD4 布局）+ SSDTTime FixHPET（`SSDT-HPET.aml` + 4 条 ACPI Patch）。走过的弯路与验证记录见 [`docs/05-OpenCore移植与硬件验收.md`](docs/05-OpenCore移植与硬件验收.md) §4.1。
 - **USB 3.0 未实测**：当前所有外设都在 EHCI 总线上，XHCI 下没有设备；金士顿 USB 3.0 U 盘只跑了 480 Mb/s。下次接蓝色口用 `system_profiler SPUSBDataType` 验证 5 Gb/s。
 - ~~CPU 睿频未完全生效（Geekbench 6 偏低）~~ **已解决（12-25）**：分两层定位——① BIOS 的 Hyper-Threading 被关，打开后 14 → 28 线程（604/3703 → 661/4333）；② 剩下的缺口来自 EFI 的 `Kernel → Quirks → AppleXcpmForceBoost = False`，XCPM 本身正常但最高倍频请求没发出去；改成 `True` 重启后实测 **957 / 6468**（单核 +45%、多核 +49%），回到同型号参考区间。CPUID 伪装、`SSDT-PLUG`、`AppleXcpmExtraMsrs` 全程未动，也不需要 CPUFriend。代价是 CPU 常驻最高倍频（待机功耗、温度、风扇略升），目前保持开启；过程见 [`docs/05-OpenCore移植与硬件验收.md`](docs/05-OpenCore移植与硬件验收.md) §4.3。
-- **「关于本机」处理器显示 Unknown**：SMBIOS 的 `ProcessorType` 未设，仅外观问题。
+- ~~「关于本机」处理器显示 Unknown~~ **已解决（12-25）**：`PlatformInfo → Generic → ProcessorType = 3841`（`0x0F01`，Xeon W 族），再用已启用的 `RestrictEvents.kext` 加 `revcpu = 1`、`revcpuname = Intel Xeon E5-2680 v4` 与 `boot-args` 的 `revpatch=sbvmm,cpuname`；重启后关于本机与系统信息均显示 `2.4 GHz Intel Xeon E5-2680 v4`。纯外观改动，不影响 XCPM 与性能。详见 [`docs/05-OpenCore移植与硬件验收.md`](docs/05-OpenCore移植与硬件验收.md) §4.5。
 - **Windows 下装 AMD 驱动报 Code 43（预期行为，不是故障）**：刷过三字节的 VBIOS 动了 PCIR Device ID 与校验字节，AMD 官方驱动加载时会校验 VBIOS 签名，过不了就把设备判为异常 → 设备管理器里出现黄色感叹号 /「该设备无法启动（代码 43）」，显卡被识别为 RX 570 但 3D 加速与驱动面板不可用，只剩基本显示。**硬件没坏、驱动也没装错**；macOS（Metal 2，3.4 TFLOPS）与 Linux `amdgpu` 都没有这道签名校验，照常工作。要让卡回 Windows 正常用：在 Windows 下跑 `archive/windows-flash/Restore-STOCK-VBIOS.cmd` 刷回原厂 VBIOS（原厂 ROM 在 `archive/roms/` 本地存档，哈希见 `data/SHA256SUMS`）即可。详见 [`docs/03-VBIOS三字节手术.md`](docs/03-VBIOS三字节手术.md) §3.4。
 
 ---
