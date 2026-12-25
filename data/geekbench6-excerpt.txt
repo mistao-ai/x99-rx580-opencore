@@ -23,10 +23,27 @@ Geekbench 6.7.1 (macOS, AVX2) — Xeon E5-2680 v4 @ 2.40 GHz，32 GB DDR4，iMac
 
 [参考值] 同型号 Intel Xeon E5-2680 v4（14C/28T）Geekbench 6 浏览器数据库
     Single-Core : 约 930 ~ 1150
-    Multi-Core  : 约 6700 ~ 8000
-    → 实测分别为参考区间的 ~60-70% 与 ~55-65%
+    Multi-Core  : 6700 ~ 8000
+    → [2] 号实测分别为参考区间的 ~60-70% 与 ~55-65%（[3] 号已回到参考区间，见下）
 
-[3] 2026-12-25 14:05 (CST) — Geekbench 6 Compute (OpenCL)，GPU 成绩
+[3] 2026-12-25 16:55 (CST) — EFI: AppleXcpmForceBoost=True（其余不变；16:45 重启后首测）
+    https://browser.geekbench.com/v6/cpu/19637592
+    Topology : 1 Processor, 14 Cores, 28 Threads
+    Single-Core : 957
+      File Compression 966 | Navigation 1153 | HTML5 Browser 1072 | PDF Renderer 1077
+      Photo Library 773 | Clang 1053 | Text Processing 936 | Asset Compression 1178
+      Object Detection 360 | Background Blur 1204 | Horizon Detection 1387 | Object Remover 811
+      HDR 984 | Photo Filter 980 | Ray Tracer 1060 | Structure from Motion 1060
+    Multi-Core  : 6468
+      File Compression 3279 | Navigation 11096 | HTML5 Browser 6954 | PDF Renderer 8759
+      Photo Library 7432 | Clang 14230 | Text Processing 1230 | Asset Compression 13896
+      Object Detection 2491 | Background Blur 6297 | Horizon Detection 9257 | Object Remover 6408
+      HDR 7155 | Photo Filter 3562 | Ray Tracer 15608 | Structure from Motion 8586
+    → 对比 [2]（ForceBoost=False）：单核 661 → 957（+45%），多核 4333 → 6468（+49%）
+    → 单核 957 已进入参考区间下沿（930~1150）；多核 6468 距参考下沿（6700）约 -3.5%
+    → 结论：剩余差距的根因就是 AppleXcpmForceBoost=False；CPUID 伪装 / SSDT-PLUG / ExtraMsrs 均保持不动，未添加 CPUFriend
+
+[4] 2026-12-25 14:05 (CST) — Geekbench 6 Compute (OpenCL)，GPU 成绩
     https://browser.geekbench.com/v6/compute/7027032
     Geekbench 6.7.1 for macOS AVX2，iMacPro1,1，macOS 15.7.5 (24G624)，32 GB
     OpenCL Platform : Apple
@@ -44,6 +61,6 @@ Geekbench 6.7.1 (macOS, AVX2) — Xeon E5-2680 v4 @ 2.40 GHz，32 GB DDR4，iMac
       Particle Physics  121453   (5345.2 FPS)
     → macOS 上 Geekbench 6 Compute 走 OpenCL（不是 Metal）；与本仓库 Metal 压测 3.401 TFLOPS 互相印证
 
-[频率探针] 自写 dependent-add 循环实测（非精确仪器，仅供定性）
+[频率探针] 自写 dependent-add 循环实测（非精确仪器，仅供定性；ForceBoost 之前所测）
     单线程多在 2.1 ~ 2.8 GHz（基频 2.4 GHz 附近），偶见 ~3.3 GHz 但不持续
     系统负载/后台进程会抢占时间片，读数波动大

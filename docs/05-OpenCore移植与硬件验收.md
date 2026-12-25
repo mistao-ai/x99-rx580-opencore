@@ -11,7 +11,7 @@
 |---|---|
 | 引导 | OpenCore **1.0.7**（`ocvalidate` 无问题） |
 | SMBIOS | `iMacPro1,1` |
-| Kexts | Lilu 1.7.2、WhateverGreen 1.7.0、VirtualSMC（SMCProcessor / SMCSuperIO）、AppleALC 1.9.7、RealtekRTL8111 2.4.3、USBMap、CPUFriend + CPUFriendDataProvider、IOSkywalkFamily 1.2.0、IO80211FamilyLegacy 1.0.0（含 AirPortBrcmNIC）、AMFIPass 1.4.1 |
+| Kexts | Lilu 1.7.2、WhateverGreen 1.7.0、VirtualSMC（SMCProcessor / SMCSuperIO）、AppleALC 1.9.7、RealtekRTL8111 2.4.3、USBMap、CpuTscSync、RestrictEvents 1.1.6、IOSkywalkFamily 1.2.0、IO80211FamilyLegacy 1.0.0（含 AirPortBrcmNIC）、AMFIPass 1.4.1 |
 | ACPI | `SSDT-DNVMe.aml`（屏蔽 M.2 NVMe，见下）+ `SSDT-HPET.aml`（FixHPET，修声卡，见 §4.1）；`ACPI → Patch` 4 条：HPET `_STA→XSTA`、`_CRS→XCRS`、RTC 去 IRQ 8、TMR 去 IRQ 0 |
 | boot-args | `npci=0x2000 revpatch=sbvmm ipc_control_port_options=0 -amfipassbeta` |
 | NVRAM | `csr-active-config = 03080000`；`SecureBootModel = Disabled` |
@@ -216,29 +216,30 @@ python3 scripts/run_metal_stress.py
 - `OC/ACPI/SSDT-DNVMe.aml` 对 `_SB.PCI0.BR1B.H000` 注入 `_DSM`，把 `class-code` 伪造成 `ff080100`，`IONVMeFamily` 看到不认识的类就不绑定；
 - 这是**有意为之，不能删**。系统盘是 SATA 的 Fanxiang SSD，不依赖这块 NVMe。
 
-### 4.3 CPU 性能：超线程与睿频（12-25 实测，已知限制）
+### 4.3 CPU 性能：超线程与睿频（12-25 实测，已解决）
 
-E5-2680 v4 是 14 核 28 线程、基频 2.4 GHz、单核睿频 3.3 GHz。在 macOS 下用 Geekbench 6 实测，分数明显低于同型号参考值，专门查了一轮。
+E5-2680 v4 是 14 核 28 线程、基频 2.4 GHz、单核睿频 3.3 GHz。在 macOS 下用 Geekbench 6 实测，一开始只有 604 / 3703，明显低于同型号参考值；经三轮定位已恢复到 **957 / 6468**。
 
-**两次实测对比**（Geekbench 6.7.1，iMacPro1,1，macOS 15.7.5，32 GB DDR4）
+**三轮实测对比**（Geekbench 6.7.1，iMacPro1,1，macOS 15.7.5，32 GB DDR4）
 
-| 项目 | ① HT 关（12-25 上午） | ② HT 开（12-25 改 BIOS 后） | 同型号参考（14C/28T） |
-|---|---|---|---|
-| 逻辑线程 | 14 | **28** | 28 |
-| 单核 | 604 | **661** | 约 930 ~ 1150 |
-| 多核 | 3703 | **4333** | 约 6700 ~ 8000 |
-| 结果链接 | `/v6/cpu/19637193` | `/v6/cpu/19637403` | — |
+| 项目 | ① HT 关 | ② HT 开，ForceBoost=False | ③ HT 开，ForceBoost=True（最终） | 同型号参考（14C/28T） |
+|---|---|---|---|---|
+| 逻辑线程 | 14 | **28** | **28** | 28 |
+| 单核 | 604 | 661 | **957** | 约 930 ~ 1150 |
+| 多核 | 3703 | 4333 | **6468** | 约 6700 ~ 8000 |
+| 结果链接 | `/v6/cpu/19637193` | `/v6/cpu/19637403` | `/v6/cpu/19637592` | — |
 
 原始子项成绩见 [`data/geekbench6-excerpt.txt`](../data/geekbench6-excerpt.txt)。
 
 **结论**
 
-- 打开超线程后多核 3703 → 4333（+17%），系统正确识别 28 线程；单核 604 → 661（+9%）。
-- 但仍只有参考区间的 ~60–70%（单核）与 ~55–65%（多核），**缺口来自 Turbo 睿频没有稳定兑现**。
-- 自写的 dependent-add 循环探针实测：单线程多在 **2.1 ~ 2.8 GHz**（贴着基频 2.4 GHz），偶见 ~3.3 GHz 但无法持续（属于粗略定性测量，系统后台任务会干扰读数）。
-- 这台机器日常使用、Metal 压测（3.4 TFLOPS）与视频都正常，属于「跑分不漂亮但干活够用」的已知未解项，不是故障。
+- 第一层原因：BIOS 里 **Hyper-Threading 被关闭**。开 HT 后系统正确识别 28 线程，多核 3703 → 4333（+17%），单核 604 → 661（+9%）。
+- 第二层原因（真正的缺口）：EFI 的 `Kernel → Quirks → AppleXcpmForceBoost = False`。此时 XCPM 已经正常（`machdep.xcpm.mode=1`、档位 800–3300 MHz、`SSDT-PLUG`、`AppleXcpmExtraMsrs=True`、`ProvideCurrentCpuInfo=True` 都在，也无热节流），但最高倍频请求没有稳定发出去；自写 dependent-add 探针只在 2.1 ~ 2.8 GHz 徘徊，偶见 3.3 GHz 不持续。
+- 只把这一个布尔改成 `True` → 重启后单核 661 → **957**（+45%），多核 4333 → **6468**（+49%）。单核已进入参考区间下沿，多核距参考下沿约 -3.5%，可视为恢复到正常可用水平。
+- CPUID 伪装（`Cpuid1Data=d4060300`，Broadwell-E → Broadwell-U）是 XCPM 加载的必要条件，全程未动；也没有添加 CPUFriend。
+- 代价：`AppleXcpmForceBoost=True` 让 CPU 基本常驻最高倍频，待机功耗、温度与风扇噪音会上升。目前保持开启；想省电可以改回 `False`，代价是回到 661 / 4333。
 
-**已排除的项**
+**排查时排除过的项**
 
 | 检查 | 结果 |
 |---|---|
@@ -246,15 +247,13 @@ E5-2680 v4 是 14 核 28 线程、基频 2.4 GHz、单核睿频 3.3 GHz。在 ma
 | XCPM | `machdep.xcpm.mode=1`、`vectors_loaded_count=1`、`hard_plimit_max_100mhz_ratio=33`（3.3 GHz 上限）、`bootpst=33` |
 | X86PlatformPlugin | 已加载，PStates 800 ~ 3300 MHz 共 26 档 |
 | 热节流 | `pmset -g therm`：`CPU_Speed_Limit=100`，无节流 |
-| EFI 配置 | `SSDT-PLUG.aml` 已启用（路径 `\_SB_.SCK0.CP00`）、`plugin-type=1`、`AppleXcpmExtraMsrs=True`、`ProvideCurrentCpuInfo=True`、CPUID 伪装 Broadwell-U（`Cpuid1Data=d4060300`）、`AppleXcpmForceBoost=False` |
+| EFI 配置 | `SSDT-PLUG.aml` 已启用（路径 `\_SB_.SCK0.CP00`）、`plugin-type=1`、`AppleXcpmExtraMsrs=True`、`ProvideCurrentCpuInfo=True`、CPUID 伪装 Broadwell-U（`Cpuid1Data=d4060300`）；最终 `AppleXcpmForceBoost=True` |
 | 内存 | 2×16 GB DDR4-2400，双通道（NODE1/DIMM_B1 + NODE2/DIMM_D1）；参考成绩同样是双通道，不是瓶颈 |
 
-**可能的方向（均未验证，仅供后来者参考）**
+**未采用的方向（仅供后来者参考）**
 
-- `Kernel → Quirks → AppleXcpmForceBoost = True`：强制最高倍频，代价是功耗、温度与噪音上升；
-- CPU 变频数据定制（CPUFriend + CPUFriendDataProvider），按 Broadwell-EP 的 frequency vectors 生成；
-- 换 SMBIOS（`iMacPro1,1` → `MacPro7,1`）观察睿频行为是否变化；
-- 进 Windows 用 HWiNFO 看有效频率：确认是 BIOS 没给到 3.3 GHz，还是 macOS 侧没请求。
+- CPUFriend + CPUFriendDataProvider 定制 frequency vectors（本例证明不需要）；
+- 换 SMBIOS（`iMacPro1,1` → `MacPro7,1`）。
 
 **顺手记录的其它可见现象**
 
