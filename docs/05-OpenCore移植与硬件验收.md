@@ -155,7 +155,7 @@ python3 scripts/run_metal_stress.py
 | USB 音频 | ✅ USB 喇叭 BT66 / USB 电容麦 | 见 `06-音频与USB排查.md` |
 | 板载声卡 ALC897 | ✅ **已修复** | `layout-id=99` + `SSDT-HPET`；`AppleHDAController@1B` registered/matched，codec `0x10ec0897`，5 个 `AppleHDAEngine`，见 §4.1 |
 | M.2 NVMe | ⛔ **故意屏蔽** | Micron 2200S `1344:5410`，SSDT 伪 class-code 让 `IONVMeFamily` 不绑定 |
-| USB 3.0 | ⚠️ **未实测** | 当前所有外设都在 EHCI（`EHC1/EHC2`），XHCI 无设备；历史 USB 3.0 U 盘只跑 480 Mb/s |
+| USB 3.0 | ⚠️ **未跑出 5 Gb/s（待查 BIOS）** | 两块 U 盘在两个后挡板蓝口 + 前面板 20-pin 之间换插，`locationID` 始终落在 EHCI 8d26 端口 3/4/5（480 Mb/s）；XHCI 下 0 设备、SS 口 `port-status` 全 0、`SS01 link-error-count=2016` 不涨；读速 32–33 MB/s；梵想 F302 主控 `058f:6387` 为 USB 2.0 主控。详见 `docs/06` §二 |
 | 处理器名称 | ✅ **已修复**：`Intel Xeon E5-2680 v4` | `ProcessorType=0x0F01` + `RestrictEvents` 的 `revcpu`/`revcpuname`，见 §4.5 |
 
 ### 4.1 板载 ALC897：从「无声」到修好（12-25）

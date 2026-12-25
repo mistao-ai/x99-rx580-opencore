@@ -1,0 +1,59 @@
+# USB 3.0 实测证据摘录 — 2026-12-25 17:10 ~ 17:40
+# 机器：华南金牌 X99-4MF PLUS + macOS Sequoia 15.7.5 (24G624)，OpenCore 1.0.7 + USBMap.kext
+# 采集命令：system_profiler SPUSBDataType / ioreg -p IOUSB -w0 -l -t /
+#           ioreg -c AppleUSB30XHCIPort -r -w0 -l / ioreg -c AppleUSB20XHCIPort -r -w0 -l
+
+[1] 主板 USB 接口（厂商页 + 说明书 X99-4MF PLUS V1.0）
+  后挡板：1×PS/2、2×USB 3.0（蓝色）、4×USB 2.0、1×RJ45、3 孔音频
+  前置插针：1 组 USB 3.0（20-pin，对应 2 口）、1 组 USB 2.0
+  没有 Type-C 插针（机箱前面板的 Type-C 在这块板上无处可接）
+
+[2] 控制器与 USBMap
+  XHCI 8086:8d31  AppleUSBXHCIPCI   location 0x14000000
+       ports: HS01 HS02 HS03 HS04 HS05(255) HS07 HS08 HS09 HS12 SS01..SS06（共 15）
+       port-count = 0x15，kUSBMuxEnabled = Yes
+  EHCI 8086:8d26  AppleUSBEHCIPCI   location 0x1d000000（下挂 0x8087:8002 rate-matching hub）
+  EHCI 8086:8d2d  AppleUSBEHCIPCI   location 0x1a000000（下挂 0x8087:800a hub）
+
+[3] 两次位置对调后的枚举结果（-p IOUSB -w0 -t）
+  第一次：梵想在后挡板蓝口 A，金士顿在前面板 20-pin
+    AULA-SC580EVO_2.4G     @1d110000  (8d26 端口 1)
+    FGG NANO 68 V2         @1d120000  (8d26 端口 2)
+    USB Disk (梵想 F302)   @1d140000  (8d26 端口 4)  480 Mb/s  Device Speed=2
+    DataTraveler 3.0       @1d150000  (8d26 端口 5)  480 Mb/s  Device Speed=2
+  第二次：梵想 → 后挡板蓝口 B，金士顿 → 后挡板蓝口 A
+    USB Disk (梵想 F302)   @1d130000  (8d26 端口 3)  480 Mb/s
+    DataTraveler 3.0       @1d140000  (8d26 端口 4)  480 Mb/s
+  第三次：按约定应把金士顿再插回前面板 20-pin 复测，但两盘在 17:37 左右已拔下，未再取得新位置
+  全过程 XHCI（AppleUSBXHCIPCI）下 0 个设备；system_profiler 的 "USB 3.0 Bus" 下 0 个设备
+
+[4] XHCI 端口统计（整个测试期间每 1.5 s 采样一次，值从未变化）
+  SS01  port-status=0  link-error-count=2016   （SSP1@10, acpi /_SB/PCI0@0/XHCI@140000/RHUB@0/SSP1@10）
+  SS02  port-status=0  link-error-count=0
+  SS03  port-status=0  link-error-count=0
+  SS04  port-status=0  link-error-count=0
+  SS05  port-status=0  link-error-count=0
+  SS06  port-status=0  link-error-count=0
+  HS01-HS04/HS07-HS09/HS12  port-status=0
+  HS05  port-status=2  （USBMap 标为 Internal=255，端口 0x05；无对应设备枚举出来）
+  controller-statistics：kPowerStateSuspended 99~100%，kPowerStateOn 仅 372 ms（开机约 30 分钟）
+
+[5] 设备描述符（ioreg -p IOUSB -w0 -l -t）
+  梵想 F302
+    uid = USB:058F63876A5121A00821      USB Serial = 566F6A5121A00821
+    idVendor = 1423 (0x058F)   idProduct = 25479 (0x6387)   bcdDevice = 2 (0x0002)
+    bcdUSB = 528 (0x0210)      USB Vendor Name = Fanxiang   kUSBProductString = "USB Disk"
+    Device Speed = 2           PortNum = 4/3                Capacity 62.91 GB
+  金士顿 DataTraveler 3.0
+    idVendor = 2385 (0x0951)   idProduct = 5734 (0x1666)   bcdDevice = 272 (0x0110)
+    bcdUSB = 528 (0x0210)      Manufacturer = Kingston      Product = "DataTraveler 3.0"
+    Device Speed = 2           PortNum = 5/4                Capacity 30.99 GB
+
+[6] 读速实测（USB 2.0 通路上；只读 1 GiB 裸盘）
+  sudo dd if=/dev/rdisk6s1 of=/dev/null bs=1m count=1024   # 梵想 F302    -> 32.2 MB/s
+  sudo dd if=/dev/rdisk5s1 of=/dev/null bs=1m count=1024   # 金士顿 DT3.0 -> 33.1 MB/s
+  两者都贴着 USB 2.0 High-Speed 的实际上限（~35-40 MB/s）
+
+[7] 对照参考：0x058F:0x6387 在公开 usb id 资料里的样子
+  Alcor Micro Corp. Flash Drive —— bcdUSB 2.00 / High Speed / 主控 AU6989 / SC908 系
+  (flashboot.ru, toradex 论坛等 lsusb 报告均显示 USB Version 2.00)

@@ -40,6 +40,7 @@
 | GPU 性能 | Geekbench 6 Compute (**OpenCL**) **33769**；识别为 AMD Radeon RX 570，32 CU，最高频率 1284 MHz，8 GB，成绩正常 | [`/v6/compute/7027032`](https://browser.geekbench.com/v6/compute/7027032)；分析见 `docs/05` §4.4 |
 | 音视频 | HDMI 音频正常；USB 喇叭 / USB 电容麦正常 | `docs/06-音频与USB排查.md` |
 | 声卡 | 板载 ALC897 **已修复**：`layout-id=99` + `SSDT-HPET`，Built-in Speaker / Headphone / Line In / Mic 全部枚举 | `SPAudioDataType`；`AppleHDA` 600.2 已加载；过程见 `docs/05` §4.1 |
+| USB 3.0 | ⚠️ **未跑出 5 Gb/s（待查 BIOS）**：三个「3.0 口」实测全落 EHCI 480 Mb/s，读速 32–33 MB/s | 见 `docs/06` §二、`data/usb-probe-excerpt-2026-12-25.txt` |
 | 屏蔽项 | M.2 NVMe Micron 2200S **故意屏蔽**（macOS 不兼容会 panic） | `SSDT-DNVMe.aml` |
 
 ---
@@ -48,7 +49,7 @@
 
 | 部件 | 型号 / 规格 |
 |---|---|
-| 主板 | **华南金牌 X99-4MF PLUS**（原生 Intel X99 / C612 芯片组；LGA 2011-3；215 × 190 mm，4 层 PCB；6 相供电；1× PCIe 3.0 x16 + 1× PCIe x1；4× DDR4 最大 128 GB，支持普通内存与 REG ECC；1× M.2 2280 NVMe；4× SATA 3.0；2× USB 2.0 + 4× USB 3.0；千兆网口；Realtek ALC897 声卡） |
+| 主板 | **华南金牌 X99-4MF PLUS**（原生 Intel X99 / C612 芯片组；LGA 2011-3；215 × 190 mm，4 层 PCB；6 相供电；1× PCIe 3.0 x16 + 1× PCIe x1；4× DDR4 最大 128 GB，支持普通内存与 REG ECC；1× M.2 2280 NVMe；4× SATA 3.0；后置 2× USB 3.0 + 4× USB 2.0，前置 1 组 USB 3.0（20-pin）+ 1 组 USB 2.0（无 Type-C 插针）；千兆网口；Realtek ALC897 声卡） |
 | CPU | Intel Xeon E5-2680 v4（Broadwell-EP，14 核 28 线程，2.4 GHz 基频，35 MB L3，120 W TDP，支持 AVX2） |
 | 内存 | 32 GB DDR4 |
 | 显卡 | 白牌 RX 580 2048SP 8 GB（Polaris 20 XL，2048 SP，三星 K4G80325FB ×8，Device ID `1002:6FDF`，SSID `1002:0B31`，3×DP + 1×HDMI，涡轮单风扇，原生 6+2 pin，SPI Flash M25P40/c 512 KB，背板标明 PC PARTNER LIMITED） |
@@ -82,7 +83,7 @@
 | 2026-08-29 | 刷入最匹配的 Sapphire 中国版 #282854，仍锁 300；写成长篇排查报告；深夜卡过不了 POST |
 | 2026-08-30 | 核显机盲刷回原厂备份，**满血复活**；黑神话 1080p 低画质平均 62 FPS |
 | 2026-12-24 | 装 Sequoia 黑苹果：OCLP 修 Wi-Fi、VBIOS 三字节改 67DF、删注入、Metal 压测通过 |
-| 2026-12-25 | EFI 迁入内置盘 800 MB ESP；全硬件巡检；排查 USB 音频与麦克风；**声卡 ALC897 修复**（layout 99 + SSDT-HPET） |
+| 2026-12-25 | EFI 迁入内置盘 800 MB ESP；全硬件巡检；排查 USB 音频与麦克风；**声卡 ALC897 修复**（layout 99 + SSDT-HPET）；实测 USB 3.0（全口 2.0，发现梵想假主控） |
 
 详细叙事见 [`docs/01-时间线.md`](docs/01-时间线.md)，8 月完整排查报告原文见 [`archive/reports/显卡锁频排查报告-2026-08-29.md`](archive/reports/显卡锁频排查报告-2026-08-29.md)。
 
@@ -101,8 +102,8 @@
 │   ├── 03-VBIOS三字节手术.md             ← 6FDF → 67DF 实施全记录
 │   ├── 04-WiFi-OCLP修复.md              ← BCM4360 在 Sequoia 的复活
 │   ├── 05-OpenCore移植与硬件验收.md       ← ESP 迁移、巡检、压测、CPU 跑分（§4.3）、处理器名称（§4.5）
-│   ├── 06-音频与USB排查.md               ← USB 喇叭 / 麦克风排障
-│   └── 07-踩坑清单.md                   ← 27 条血泪教训
+│   ├── 06-音频与USB排查.md               ← USB 喇叭 / 麦克风排障；USB 3.0 实测（§二）
+│   └── 07-踩坑清单.md                   ← 28 条血泪教训
 ├── scripts/
 │   ├── vbios_patch.py                 ← 核心：三字节补丁脚本（改你自己卡的 dump）
 │   ├── remove_deviceid_inject.py       ← 从 config.plist 删除 device-id 伪装
@@ -114,6 +115,7 @@
 │   ├── hwinfo-5s-excerpt.txt           ← 「5 秒真男人」的 HWiNFO 关键 4 行
 │   ├── gpu-z-loop-excerpt.txt          ← GPU-Z 传感器日志摘录
 │   ├── geekbench6-excerpt.txt          ← Geekbench 6 CPU 与 GPU(Compute/OpenCL) 成绩摘录与参考值
+│   ├── usb-probe-excerpt-2026-12-25.txt ← USB 3.0 实测证据摘录（端口映射、SS 计数、设备描述符、读速）
 │   └── SHA256SUMS                      ← 关键文件哈希
 ├── archive/
 │   ├── reports/显卡锁频排查报告-2026-08-29.md  ← 完整原文（含大结局）
@@ -147,7 +149,7 @@
 ## 已知问题 / 待办
 
 - ~~板载 ALC897 无声~~ **已修复（12-25）**：最终方案 `layout-id=99`（华南金牌 QD4 布局）+ SSDTTime FixHPET（`SSDT-HPET.aml` + 4 条 ACPI Patch）。走过的弯路与验证记录见 [`docs/05-OpenCore移植与硬件验收.md`](docs/05-OpenCore移植与硬件验收.md) §4.1。
-- **USB 3.0 未实测**：当前所有外设都在 EHCI 总线上，XHCI 下没有设备；金士顿 USB 3.0 U 盘只跑了 480 Mb/s。下次接蓝色口用 `system_profiler SPUSBDataType` 验证 5 Gb/s。
+- **USB 3.0 实测了，但没跑出 5 Gb/s（待查 BIOS，12-25）**：梵想 F302（64 GB）与金士顿 DT 3.0（32 GB）在两个后挡板蓝口 + 前面板 20-pin 之间换插，两个盘都只落到 **EHCI 8d26**（`0x1d13/0x1d14/0x1d15`，480 Mb/s），XHCI 下始终 0 设备，SS 口 `port-status` 全 0、`SS01 link-error-count=2016` 一次没涨（SuperSpeed 从未发起链路训练）；读速 32.2 / 33.1 MB/s 贴着 USB2 上限。**下一步待测**：① 进 BIOS 看 XHCI Mode / USB 3.0 Support / EHCI Hand-off；② 用 USB3 移动硬盘复测；③ 把梵想插到确认能跑 3.0 的机器上验证（它报的是 `058f:6387` Alcor 安国 USB 2.0 主控，疑似「假 3.0」）。详见 [`docs/06`](docs/06-音频与USB排查.md) §二。
 - ~~CPU 睿频未完全生效（Geekbench 6 偏低）~~ **已解决（12-25）**：分两层定位——① BIOS 的 Hyper-Threading 被关，打开后 14 → 28 线程（604/3703 → 661/4333）；② 剩下的缺口来自 EFI 的 `Kernel → Quirks → AppleXcpmForceBoost = False`，XCPM 本身正常但最高倍频请求没发出去；改成 `True` 重启后实测 **957 / 6468**（单核 +45%、多核 +49%），回到同型号参考区间。CPUID 伪装、`SSDT-PLUG`、`AppleXcpmExtraMsrs` 全程未动，也不需要 CPUFriend。代价是 CPU 常驻最高倍频（待机功耗、温度、风扇略升），目前保持开启；过程见 [`docs/05-OpenCore移植与硬件验收.md`](docs/05-OpenCore移植与硬件验收.md) §4.3。
 - ~~「关于本机」处理器显示 Unknown~~ **已解决（12-25）**：`PlatformInfo → Generic → ProcessorType = 3841`（`0x0F01`，Xeon W 族），再用已启用的 `RestrictEvents.kext` 加 `revcpu = 1`、`revcpuname = Intel Xeon E5-2680 v4` 与 `boot-args` 的 `revpatch=sbvmm,cpuname`；重启后关于本机与系统信息均显示 `2.4 GHz Intel Xeon E5-2680 v4`。纯外观改动，不影响 XCPM 与性能。详见 [`docs/05-OpenCore移植与硬件验收.md`](docs/05-OpenCore移植与硬件验收.md) §4.5。
 - **Windows 下装 AMD 驱动报 Code 43（预期行为，不是故障）**：刷过三字节的 VBIOS 动了 PCIR Device ID 与校验字节，AMD 官方驱动加载时会校验 VBIOS 签名，过不了就把设备判为异常 → 设备管理器里出现黄色感叹号 /「该设备无法启动（代码 43）」，显卡被识别为 RX 570 但 3D 加速与驱动面板不可用，只剩基本显示。**硬件没坏、驱动也没装错**；macOS（Metal 2，3.4 TFLOPS）与 Linux `amdgpu` 都没有这道签名校验，照常工作。要让卡回 Windows 正常用：在 Windows 下跑 `archive/windows-flash/Restore-STOCK-VBIOS.cmd` 刷回原厂 VBIOS（原厂 ROM 在 `archive/roms/` 本地存档，哈希见 `data/SHA256SUMS`）即可。详见 [`docs/03-VBIOS三字节手术.md`](docs/03-VBIOS三字节手术.md) §3.4。
