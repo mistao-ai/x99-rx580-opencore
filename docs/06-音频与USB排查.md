@@ -113,7 +113,7 @@ CoreAudio 侧状态全部正常：
 
 ### 2.8 最终结案（2026-12-26）：BIOS 改两项，USB 3.0 直接跑满 433 MB/s
 
-按 [`08-BIOS调整任务书.md`](08-BIOS调整任务书.md) 进主板 BIOS（AMI Aptio `2.18.1263`），只改了与 USB 相关的两项：
+按 [`08-BIOS配置与调优记录.md`](08-BIOS配置与调优记录.md) 进主板 BIOS（AMI Aptio `2.18.1263`），只改了与 USB 相关的两项：
 
 1. `Advanced → USB Configuration → EHCI Hand-off`：`Disabled` → **`Enabled`**
 2. `IntelRCSetup → PCH Configuration → USB Configuration → xHCI Mode`：`Auto` → **`Enabled`**

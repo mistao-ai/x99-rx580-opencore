@@ -72,7 +72,7 @@ $ cmp -l vbios-6FDF-STOCK.rom vbios-67DF.rom
 ### 3.1 准备
 
 - 工具：`amdvbflash.exe` 3.15（Windows 版）。**先运行 `AMDVBFlashDriverInstaller.exe` 安装刷写驱动**，否则会报读不到卡。
-- 脚本与说明：[`archive/windows-flash/`](../archive/windows-flash/) 里的 `Flash-VBIOS.cmd`、`Restore-STOCK-VBIOS.cmd`、`README-FLASH.txt`（本地配套还有一份给 Windows 端 AI 的任务书）。
+- 脚本与说明：[`archive/windows-flash/`](../archive/windows-flash/) 里的 `Flash-VBIOS.cmd`、`Restore-STOCK-VBIOS.cmd`、`README-FLASH.txt`。
 - 两份 ROM：`vbios-6FDF-STOCK-BACKUP.rom`（原版）与 `vbios-67DF-FLASH.rom`（补丁版）。
 
 ### 3.2 流程（脚本已把安全措施写死）

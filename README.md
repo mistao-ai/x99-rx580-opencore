@@ -108,7 +108,7 @@
 │   ├── 05-OpenCore移植与硬件验收.md       ← ESP 迁移、巡检、压测、CPU 跑分（§4.3）、处理器名称（§4.5）
 │   ├── 06-音频与USB排查.md               ← USB 喇叭 / 麦克风排障；USB 3.0 实测与 BIOS 结案（§二）
 │   ├── 07-踩坑清单.md                   ← 28 条血泪教训
-│   └── 08-BIOS调整任务书.md              ← 华南 X99-4MF PLUS（AMI 2.18.1263）BIOS 实调记录与验收
+│   └── 08-BIOS配置与调优记录.md           ← 华南 X99-4MF PLUS（AMI 2.18.1263）BIOS 实调记录与验收
 ├── scripts/
 │   ├── vbios_patch.py                 ← 核心：三字节补丁脚本（改你自己卡的 dump）
 │   ├── remove_deviceid_inject.py       ← 从 config.plist 删除 device-id 伪装
@@ -124,7 +124,7 @@
 │   └── SHA256SUMS                      ← 关键文件哈希
 ├── archive/
 │   ├── reports/显卡锁频排查报告-2026-08-29.md  ← 完整原文（含大结局）
-│   ├── windows-flash/                  ← Windows 刷写脚本、说明与 AI 任务书
+│   ├── windows-flash/                  ← Windows 刷写脚本与说明
 │   └── roms/                           ← 你的两份 ROM 本地存档（默认 .gitignore，不随仓库发布）
 ```
 
@@ -153,7 +153,7 @@
 
 ## 已知问题 / 待办
 
-> 历史已解决项（板载 ALC897、CPU 睿频、处理器名称、SATA TRIM / USBX / SMBus / RTC / Wi-Fi built-in、BIOS 关串口与 **USB 3.0 5 Gb/s 满速 433 MB/s**）均已归档至上方「最终验收」表及 [`docs/05`](docs/05-OpenCore移植与硬件验收.md)、[`docs/06`](docs/06-音频与USB排查.md)、[`docs/08`](docs/08-BIOS调整任务书.md)。
+> 历史已解决项（板载 ALC897、CPU 睿频、处理器名称、SATA TRIM / USBX / SMBus / RTC / Wi-Fi built-in、BIOS 关串口与 **USB 3.0 5 Gb/s 满速 433 MB/s**）均已归档至上方「最终验收」表及 [`docs/05`](docs/05-OpenCore移植与硬件验收.md)、[`docs/06`](docs/06-音频与USB排查.md)、[`docs/08`](docs/08-BIOS配置与调优记录.md)。
 
 - **睡眠 / 唤醒与 3.5 mm 物理插孔实测（延后待测）**：目前 `sleep=0` 尚未实测 S3 睡眠/唤醒；板载 ALC897 已通过驱动层验收但尚未实插耳机/麦。另 USB 3.0 已在 `SS01` 实测满速 `433 MB/s`，其余蓝口/前置 20-pin 可按需顺手换插验证。
 - **Windows 下装 AMD 驱动报 Code 43（预期行为，不是故障）**：刷过三字节的 VBIOS 动了 PCIR Device ID 与校验字节，AMD 官方驱动加载时会校验 VBIOS 签名，过不了就把设备判为异常 → 设备管理器里出现黄色感叹号 /「该设备无法启动（代码 43）」，显卡被识别为 RX 570 但 3D 加速与驱动面板不可用，只剩基本显示。**硬件没坏、驱动也没装错**；macOS（Metal 2，3.4 TFLOPS）与 Linux `amdgpu` 都没有这道签名校验，照常工作。要让卡回 Windows 正常用：在 Windows 下跑 `archive/windows-flash/Restore-STOCK-VBIOS.cmd` 刷回原厂 VBIOS（原厂 ROM 在 `archive/roms/` 本地存档，哈希见 `data/SHA256SUMS`）即可。详见 [`docs/03-VBIOS三字节手术.md`](docs/03-VBIOS三字节手术.md) §3.4。
