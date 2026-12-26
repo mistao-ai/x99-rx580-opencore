@@ -23,19 +23,22 @@
 
 ---
 
-## 最终验收（2026-12-25，删除所有 device-id 注入后复测）
+## 最终验收（2026-12-25～26，删除所有 device-id 注入并完成全项补齐复测）
 
 | 项目 | 状态 | 证据 |
 |---|---|---|
 | macOS | Sequoia 15.7.5 (24G624)，从**内置盘 ESP** 启动 | `boot-device-path` 指向内置盘；拔掉 U 盘正常引导 |
-| 显卡 | 原生 **AMD Radeon RX 570**，8 GB，Metal 2 | `MTLCreateSystemDefaultDevice()` 非空，`AMDEllesmereGraphicsAccelerator` 10 个实例 |
+| 显卡 | 原生 **AMD Radeon RX 570**，8 GB，Metal 2，H.264/HEVC 硬解硬编 | `MTLCreateSystemDefaultDevice()` 非空，`AMDEllesmereGraphicsAccelerator` 10 个实例，VideoToolbox 硬解/硬编均开启 |
 | Metal 计算 | 20 s / 495 次 dispatch / **3.401 TFLOPS** / **0 错误** | `data/metal_stress_result.txt` |
 | 显存带宽 | 4 s / 605 次拷贝 / **162.2 GB/s** / 校验无错误 | 同上 |
 | 烤机温度 | 26 → 峰值 51 → 回落到 40 °C，核心稳定 1284 MHz，风扇 1560 → 1752 RPM | 同上 |
-| Wi-Fi | Broadcom BCM4360（BCM94360CD 类），5 GHz 802.11ac，正常 | OCLP Modern Wireless + 根补丁 |
+| Wi-Fi | Broadcom BCM4360（BCM94360CD 类），5 GHz 802.11ac，正常（`en1` 已标 `built-in`） | OCLP Modern Wireless + 根补丁；`en1` `IOBuiltin=Yes` |
 | 蓝牙 | BCM20702B0，固件 v150，正常 | `system_profiler SPBluetoothDataType` |
-| 有线 | Realtek RTL8111，千兆，正常 | `RealtekRTL8111 2.4.3` |
-| 电源管理 | XCPM mode=1，`X86PlatformPlugin` 已加载 | `kmutil showloaded`、IORegistry |
+| 有线 | Realtek RTL8111，千兆，正常（`en0` 主网卡 `built-in`） | `RealtekRTL8111 2.4.3`；`en0` `IOBuiltin=Yes` |
+| 电源管理 | XCPM mode=1，`X86PlatformPlugin` 已加载；`USBX` 电源上限生效 | `kmutil showloaded`、`AppleUSBHostResources`（5100 / 2100 mA） |
+| SMBus / RTC | `SSDT-SBUS-MCHC`（`SMBS→BUS0` + `MCHC`）已加载；`DisableRtcChecksum=True` | `IOACPIPlane` 均 `_STA=15`，`AppleSMBusPCI/Controller` 已加载；见 `docs/05` §4.6 |
+| 存储 / TRIM | 1 TB SATA SSD 整盘 APFS + 800 MB ESP；**TRIM 已开启** | `ThirdPartyDrives=True`；`TRIM Support: Yes`，首启释放约 856 GiB 空闲块 |
+| 传感器 | VirtualSMC + SMCProcessor + SMCSuperIO（Nuvoton NCT6779D） | 14 核温度、封装功耗、主板风扇 RPM 实时可读 |
 | CPU 性能 | Geekbench 6 单核 **957** / 多核 **6468**（28 线程；开启 `AppleXcpmForceBoost=True` 后睿频兑现，较 661 / 4333 提升 +45% / +49%，回到同型号参考区间 930–1150 / 6700–8000 附近） | [`/v6/cpu/19637592`](https://browser.geekbench.com/v6/cpu/19637592)；三轮对比见 `docs/05` §4.3 |
 | GPU 性能 | Geekbench 6 Compute (**OpenCL**) **33769**；识别为 AMD Radeon RX 570，32 CU，最高频率 1284 MHz，8 GB，成绩正常 | [`/v6/compute/7027032`](https://browser.geekbench.com/v6/compute/7027032)；分析见 `docs/05` §4.4 |
 | 音视频 | HDMI 音频正常；USB 喇叭 / USB 电容麦正常 | `docs/06-音频与USB排查.md` |
@@ -55,7 +58,7 @@
 | 显卡 | 白牌 RX 580 2048SP 8 GB（Polaris 20 XL，2048 SP，三星 K4G80325FB ×8，Device ID `1002:6FDF`，SSID `1002:0B31`，3×DP + 1×HDMI，涡轮单风扇，原生 6+2 pin，SPI Flash M25P40/c 512 KB，背板标明 PC PARTNER LIMITED） |
 | 无线 | Broadcom BCM4360（`14e4:43a0` / 子系统 `106b:0117`）+ 蓝牙 BCM20702（`05AC:828F`） |
 | 有线 | Realtek RTL8111 |
-| 存储 | Fanxiang S100PRO 1 TB SATA SSD（Windows NTFS + macOS APFS + 新建 800 MB ESP） + 西数 HDD；M.2 位是一块被故意屏蔽的 Micron 2200S NVMe |
+| 存储 | Fanxiang S100PRO 1 TB SATA SSD（已合并为整盘 macOS APFS + 800 MB ESP，TRIM 已开启） + 西数 500 GB HDD（NTFS 只读挂载）；M.2 位是一块被故意屏蔽的 Micron 2200S NVMe |
 | 引导 | OpenCore 1.0.7，SMBIOS `iMacPro1,1`，OpenCore Legacy Patcher 2.5.1 |
 | 系统 | macOS Sequoia 15.7.5 (24G624) |
 
@@ -84,6 +87,7 @@
 | 2026-08-30 | 核显机盲刷回原厂备份，**满血复活**；黑神话 1080p 低画质平均 62 FPS |
 | 2026-12-24 | 装 Sequoia 黑苹果：OCLP 修 Wi-Fi、VBIOS 三字节改 67DF、删注入、Metal 压测通过 |
 | 2026-12-25 | EFI 迁入内置盘 800 MB ESP；全硬件巡检；排查 USB 音频与麦克风；**声卡 ALC897 修复**（layout 99 + SSDT-HPET）；实测 USB 3.0（全口 2.0，发现梵想假主控） |
+| 2026-12-26 | `disk0` 清空旧 Windows 合并为整盘 1 TB APFS；深度体检补齐 **SATA SSD TRIM**（`ThirdPartyDrives=True`）、**`SSDT-USBX`**、**`SSDT-SBUS-MCHC`**（`SMBS→BUS0`）、`DisableRtcChecksum=True`、Wi-Fi `en1` `built-in=01`；`Misc→Debug→Target` 改为 `3` 并清理 ESP 旧日志（保留 `-v` 开机跑码） |
 
 详细叙事见 [`docs/01-时间线.md`](docs/01-时间线.md)，8 月完整排查报告原文见 [`archive/reports/显卡锁频排查报告-2026-08-29.md`](archive/reports/显卡锁频排查报告-2026-08-29.md)。
 
@@ -152,6 +156,8 @@
 - **USB 3.0 实测了，但没跑出 5 Gb/s（待查 BIOS，12-25）**：梵想 F302（64 GB）与金士顿 DT 3.0（32 GB）在两个后挡板蓝口 + 前面板 20-pin 之间换插，两个盘都只落到 **EHCI 8d26**（`0x1d13/0x1d14/0x1d15`，480 Mb/s），XHCI 下始终 0 设备，SS 口 `port-status` 全 0、`SS01 link-error-count=2016` 一次没涨（SuperSpeed 从未发起链路训练）；读速 32.2 / 33.1 MB/s 贴着 USB2 上限。**下一步待测**：① 进 BIOS 看 XHCI Mode / USB 3.0 Support / EHCI Hand-off；② 用 USB3 移动硬盘复测；③ 把梵想插到确认能跑 3.0 的机器上验证（它报的是 `058f:6387` Alcor 安国 USB 2.0 主控，疑似「假 3.0」）。详见 [`docs/06`](docs/06-音频与USB排查.md) §二。
 - ~~CPU 睿频未完全生效（Geekbench 6 偏低）~~ **已解决（12-25）**：分两层定位——① BIOS 的 Hyper-Threading 被关，打开后 14 → 28 线程（604/3703 → 661/4333）；② 剩下的缺口来自 EFI 的 `Kernel → Quirks → AppleXcpmForceBoost = False`，XCPM 本身正常但最高倍频请求没发出去；改成 `True` 重启后实测 **957 / 6468**（单核 +45%、多核 +49%），回到同型号参考区间。CPUID 伪装、`SSDT-PLUG`、`AppleXcpmExtraMsrs` 全程未动，也不需要 CPUFriend。代价是 CPU 常驻最高倍频（待机功耗、温度、风扇略升），目前保持开启；过程见 [`docs/05-OpenCore移植与硬件验收.md`](docs/05-OpenCore移植与硬件验收.md) §4.3。
 - ~~「关于本机」处理器显示 Unknown~~ **已解决（12-25）**：`PlatformInfo → Generic → ProcessorType = 3841`（`0x0F01`，Xeon W 族），再用已启用的 `RestrictEvents.kext` 加 `revcpu = 1`、`revcpuname = Intel Xeon E5-2680 v4` 与 `boot-args` 的 `revpatch=sbvmm,cpuname`；重启后关于本机与系统信息均显示 `2.4 GHz Intel Xeon E5-2680 v4`。纯外观改动，不影响 XCPM 与性能。详见 [`docs/05-OpenCore移植与硬件验收.md`](docs/05-OpenCore移植与硬件验收.md) §4.5。
+- ~~SATA SSD 未开 TRIM、缺 `USBX` / `SMBus` / `MCHC`、缺 RTC CMOS 保护、Wi-Fi 未标 `built-in`~~ **已修复（12-26）**：开启 `ThirdPartyDrives=True`（首启 TRIM 释放约 856 GiB 空闲块）、补齐针对本机 DSDT 的 `SSDT-USBX.aml` 与 `SSDT-SBUS-MCHC.aml`（路径 `\_SB.PCI0.SMBS`）、开启 `DisableRtcChecksum=True`、为 `RP05` 无线网卡补 `built-in=01`，并将 `Misc → Debug → Target` 从 `67` 降至 `3`、清理 ESP 根目录旧日志（保留 `-v` 开机跑码）。详见 [`docs/05-OpenCore移植与硬件验收.md`](docs/05-OpenCore移植与硬件验收.md) §4.6。
+- **睡眠 / 唤醒与 3.5 mm 物理插孔实测（延后待测）**：目前 `sleep=0` 尚未实测 S3 睡眠/唤醒；板载 ALC897 已通过驱动层验收但尚未实插耳机/麦。另 BIOS 内板载 COM 串口（Serial Port）待下次进 BIOS 一并设为 Disabled（可消除关机日志里的 `IOUserDockChannelSerial` `shutdown_stall`）。
 - **Windows 下装 AMD 驱动报 Code 43（预期行为，不是故障）**：刷过三字节的 VBIOS 动了 PCIR Device ID 与校验字节，AMD 官方驱动加载时会校验 VBIOS 签名，过不了就把设备判为异常 → 设备管理器里出现黄色感叹号 /「该设备无法启动（代码 43）」，显卡被识别为 RX 570 但 3D 加速与驱动面板不可用，只剩基本显示。**硬件没坏、驱动也没装错**；macOS（Metal 2，3.4 TFLOPS）与 Linux `amdgpu` 都没有这道签名校验，照常工作。要让卡回 Windows 正常用：在 Windows 下跑 `archive/windows-flash/Restore-STOCK-VBIOS.cmd` 刷回原厂 VBIOS（原厂 ROM 在 `archive/roms/` 本地存档，哈希见 `data/SHA256SUMS`）即可。详见 [`docs/03-VBIOS三字节手术.md`](docs/03-VBIOS三字节手术.md) §3.4。
 
 ---

@@ -12,12 +12,13 @@
 | 引导 | OpenCore **1.0.7**（`ocvalidate` 无问题） |
 | SMBIOS | `iMacPro1,1`；`PlatformInfo → Generic → ProcessorType = 3841`（`0x0F01`，Xeon W 族，用于处理器名称，见 §4.5） |
 | Kexts | Lilu 1.7.2、WhateverGreen 1.7.0、VirtualSMC（SMCProcessor / SMCSuperIO）、AppleALC 1.9.7、RealtekRTL8111 2.4.3、USBMap、CpuTscSync、RestrictEvents 1.1.6、IOSkywalkFamily 1.2.0、IO80211FamilyLegacy 1.0.0（含 AirPortBrcmNIC）、AMFIPass 1.4.1 |
-| ACPI | `SSDT-DNVMe.aml`（屏蔽 M.2 NVMe，见下）+ `SSDT-HPET.aml`（FixHPET，修声卡，见 §4.1）；`ACPI → Patch` 4 条：HPET `_STA→XSTA`、`_CRS→XCRS`、RTC 去 IRQ 8、TMR 去 IRQ 0 |
-| boot-args | `npci=0x2000 revpatch=sbvmm,cpuname ipc_control_port_options=0 -amfipassbeta`（`cpuname` 用于处理器名称，见 §4.5） |
+| ACPI | `SSDT-EC.aml`、`SSDT-UNC.aml`、`SSDT-PLUG.aml`、`SSDT-RTC.aml`、`SSDT-DNVMe.aml`（屏蔽 M.2 NVMe）、`SSDT-HPET.aml`（FixHPET，修声卡，见 §4.1）、**`SSDT-USBX.aml`**（USB 电源上限，见 §4.6）、**`SSDT-SBUS-MCHC.aml`**（`SMBS→BUS0` + `MCHC`，见 §4.6）；`ACPI → Patch` 4 条：HPET `_STA→XSTA`、`_CRS→XCRS`、RTC 去 IRQ 8、TMR 去 IRQ 0 |
+| boot-args | `-v keepsyms=1 debug=0x100 npci=0x2000 revpatch=sbvmm,cpuname ipc_control_port_options=0 -amfipassbeta`（保留 `-v` 开机跑码；`cpuname` 用于处理器名称，见 §4.5） |
 | NVRAM | `csr-active-config = 03080000`；`SecureBootModel = Disabled`；`4D1FDA02-38C7-4A6A-9CC6-4BCCA8B30102`：`revcpu = 1`、`revcpuname = Intel Xeon E5-2680 v4`（见 §4.5） |
-| DeviceProperties | 声卡 `PciRoot(0x0)/Pci(0x1B,0x0)` → `layout-id=63000000`（99，华南金牌 QD4 布局）；`PciRoot(0x0)/Pci(0x1C,0x0)` 保留 built-in 属性；**已删除显卡的 `device-id=df670000` 注入** |
+| DeviceProperties | 声卡 `PciRoot(0x0)/Pci(0x1B,0x0)` → `layout-id=63000000`（99，华南金牌 QD4 布局）；有线 `PciRoot(0x0)/Pci(0x1C,0x5)/Pci(0x0,0x0)` → `built-in=01`；无线 `PciRoot(0x0)/Pci(0x1C,0x4)/Pci(0x0,0x0)` → `built-in=01`（12-26 补齐）；**已删除显卡的 `device-id=df670000` 注入** |
 | Kernel → Block | `com.apple.iokit.IOSkywalkFamily`（Exclude，24.0.0~24.99.99） |
-| Kernel → Quirks | `XhciPortLimit=0`（用 USBMap 端口映射，不靠解除限制） |
+| Kernel → Quirks | `XhciPortLimit=False`（用 USBMap 端口映射）、`AppleXcpmForceBoost=True`（见 §4.3）、**`ThirdPartyDrives=True`**（SATA SSD TRIM，见 §4.6）、**`DisableRtcChecksum=True`**（防 X99 CMOS 校验错，见 §4.6） |
+| Misc → Debug | `Target=3`（12-26 从 `67` 下调并清理 ESP 根目录旧 `opencore-*.txt` 日志，保留 `-v` 屏幕跑码） |
 
 为什么删掉显卡 `device-id` 注入？因为它只让 framebuffer 加载，Metal 加速器实例仍是 0；真正起作用的是 VBIOS 改出的 67DF（见文档 03）。删掉后 `system_profiler SPDisplaysDataType` 里看到的还是 RX 570 + Metal，证明不依赖注入。
 
@@ -74,11 +75,12 @@
 
 - 启动项 `boot-device-path` 指向内置盘 ESP（不是 U 盘）；
 - **拔掉 U 盘重启仍能正常进 macOS**；
+- 12-26 已清空原 Windows NTFS 分区并将 `disk0` 合并为整盘单系统：**`disk0s1`（1.0 TB APFS）+ `disk0s2`（800 MB ESP）**；
 - U 盘的 VTOYEFI 分区作为回退方案（想回退时开机选 U 盘启动即可）；12-25 已与内置盘 ESP 同步为最新版（layout-id=99 + SSDT-HPET，135 文件 SHA-256 一致），旧版备份在 U 盘 `X99-EFI-backup-2026-12-25/EFI-before-hpet-sync/`；
 - EFI 备份位置：
   - 工作盘/ U 盘：`X99-EFI-backup-2026-12-24/`（EFI-original、EFI-OCLP-Wireless）
   - `X99-EFI-backup-2026-12-25/`（EFI-final-67DF-no-inject、config.plist.with-device-id）
-  - 本机 `gpu-fix/efi-backup/`（改前/改后的 config.plist 与最终 EFI）
+  - 本机 `gpu-fix/efi-backup/`（含 12-25 与 12-26 各轮改前/改后完整 EFI 快照）
 
 ---
 
@@ -148,9 +150,10 @@ python3 scripts/run_metal_stress.py
 | Wi-Fi | ✅ BCM4360 5 GHz | `en1` 已连接，吞吐正常 |
 | 蓝牙 | ✅ BCM20702B0，固件 v150 | `SPBluetoothDataType` |
 | 有线网卡 | ✅ RTL8111 | 驱动 `RealtekRTL8111 2.4.3` 加载，`en0` 拿到 DHCP |
-| SATA | ✅ Fanxiang SSD + WD HDD，均 6 Gbps | `SPNVMeDataType` / `SPSerialATADataType` |
+| SATA / TRIM | ✅ Fanxiang SSD（TRIM 已开启）+ WD HDD（NTFS 只读），均 6 Gbps | `SPSerialATADataType`；见 §4.6 |
 | CPU 电源管理 | ✅ XCPM mode=1，`X86PlatformPlugin` 已加载 | IORegistry 与 `kmutil showloaded` |
-| SMC | ✅ VirtualSMC + SMCProcessor + SMCSuperIO | `kmutil showloaded` |
+| SMC | ✅ VirtualSMC + SMCProcessor + SMCSuperIO（NCT6779D） | 14 核温度、功耗与主板风扇 RPM 实时可读 |
+| USB 电源 / SMBus | ✅ `SSDT-USBX` + `SSDT-SBUS-MCHC` + `DisableRtcChecksum` | `AppleUSBHostResources`（5100/2100 mA）；`SMBS→BUS0` + `MCHC` 生效，见 §4.6 |
 | USB 映射 | ✅ USBMap 15 端口生效 | `ports` HS01/02/03/04/05/07/08/09/12 + SS01~SS06；`port-count=0x15` |
 | USB 音频 | ✅ USB 喇叭 BT66 / USB 电容麦 | 见 `06-音频与USB排查.md` |
 | 板载声卡 ALC897 | ✅ **已修复** | `layout-id=99` + `SSDT-HPET`；`AppleHDAController@1B` registered/matched，codec `0x10ec0897`，5 个 `AppleHDAEngine`，见 §4.1 |
@@ -317,6 +320,25 @@ GPU 侧同样用 Geekbench 6.7.1 跑了一轮，结果如下（早于当天开�
 - `sysctl -n machdep.xcpm.mode` 仍为 `1`，性能不受影响（Geekbench 6 仍为 957 / 6468）
 
 **回退**：删掉上述两个 NVRAM 键、`ProcessorType` 改回 `0`、boot-args 去掉 `,cpuname`。
+
+### 4.6 深度体检与遗留项补齐（12-26）
+
+在显卡、Wi-Fi、声卡和 CPU 跑分稳定后，对系统做了一轮底层深度体检（ACPI 表、PCI 驱动绑定、VideoToolbox 硬编硬解、SMC 键值、存储 TRIM、电源与关机日志），确认显卡 H.264/HEVC 硬件编解码与 VirtualSMC/NCT6779D 传感器均正常，同时补齐了 6 处遗留缺口：
+
+| 项目 | 修复前 | 改动 | 重启后实测 |
+|---|---|---|---|
+| **SATA SSD TRIM** | `TRIM Support: No`，开机日志报 `(no trims)` | `Kernel → Quirks → ThirdPartyDrives = True` | **`TRIM Support: Yes`**；首启 APFS 立即完成全盘空闲块 TRIM（224,614,239 块 ≈ **856 GiB**，`5161 trims/s`） |
+| **USBX 电源节点** | `SSDT-EC` 仅含 `\_SB.EC`，缺少 `USBX` | 新增 `SSDT-USBX.aml`（基于 OpenCore 1.0.7 官方示例） | `AppleUSBHostResources` 已读入 `kUSBWakePowerSupply=5100`、`kUSBSleepPowerSupply=5100`、`PortCurrentLimit=2100` |
+| **SMBus & MCHC** | `SMBS@1F,3`（`8086:8d22`）无子节点，缺 `MCHC` | 按本机 DSDT 路径 `\_SB.PCI0.SMBS` 编译 `SSDT-SBUS-MCHC.aml`（遵循 OpenCore 1.0.7 规范不伪造 `DVL0 0x57`） | `IOACPIPlane` 出现 `MCHC@0` 与 `SMBS/BUS0@0`（`_STA=15`，`compatible="smbus"`），`AppleSMBusPCI`/`AppleSMBusController` 正常加载且无卸载报错 |
+| **RTC CMOS 保护** | `DisableRtcChecksum = False` | 改为 `True` | 重启走时与 BIOS 正常，避免 X99 CMOS 校验错 |
+| **Wi-Fi 内置标记** | `en0` 为 `IOBuiltin=Yes`，`en1`（BCM4360）为 `No` | `DeviceProperties` 新增 `PciRoot(0x0)/Pci(0x1C,0x4)/Pci(0x0,0x0)` → `built-in=01` | `en0` 与 `en1` 均显示 `IOBuiltin=Yes` |
+| **ESP 调试日志清理** | `Misc → Debug → Target = 67`，ESP 根目录堆积 15+ 个 `opencore-*.txt` | `Target` 改为 `3` 并清理旧日志（保留 `-v` 开机跑码） | ESP 根目录仅保留 `EFI/`，`ocvalidate 1.0.7` 通过 |
+
+**延后 / 待后续处理项**：
+- BIOS 中关闭不用的板载 COM 串口（`Serial Port = Disabled`），消除 `serial0` 与关机时的 `IOUserDockChannelSerial` `shutdown_stall`；
+- S3 睡眠/唤醒实测（延后）；
+- 板载 ALC897 的 3.5 mm 物理插孔实测；
+- 后续若更换兼容 macOS 的 M.2 NVMe 固态，**务必先把 `SSDT-DNVMe.aml` 设为 `Enabled=False`**（该表按插槽路径 `BR1B.H000` 屏蔽整个 M.2 口）。
 
 ---
 
