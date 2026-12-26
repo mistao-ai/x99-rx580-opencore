@@ -25,7 +25,7 @@
 
 | 方案 | 结论 |
 |---|---|
-- 替换 `wifip2pd`；
+| OCLP Modern Wireless | 原生驱动栈，支持 5 GHz ac / AirDrop / 接力；**采用** |
 | itlwm + HeliPort | 需要用户态客户端，非原生栈，能力受限；不选 |
 | USB Wi-Fi 网卡 | 治标不治本；不选 |
 

@@ -1,6 +1,6 @@
 # 06 · 音频与 USB 排查记录（2026-12-25）
 
-> 这一篇讲**外置 USB 音频**（喇叭不响、麦克风没声）的排查，以及 **USB 3.0 实测（§二：三个「3.0 口」全跑 2.0，含梵想假主控）**；
+> 这一篇讲**外置 USB 音频**（喇叭不响、麦克风没声）的排查，以及 **USB 3.0 从掉 2.0 到 BIOS 调优跑满 433 MB/s 的全过程（§二）**；
 > 板载 ALC897 的修复过程另见 `05-OpenCore移植与硬件验收.md` §4.1（layout-id=99 + SSDT-HPET，已修好）。
 
 机器：X99 黑苹果，macOS 15.7.5 (24G624)，OpenCore 1.0.7（EFI 已迁入内置盘 800 MB ESP）。
@@ -105,31 +105,34 @@ CoreAudio 侧状态全部正常：
 
 > 保留一句严谨：由于主板这边 SS 一直没起来（2.4），没法在 3.0 环境里交叉验证；要坐实，把它插到一台确认能跑 5 Gb/s 的机器上看——那边也只有 480 Mb/s 就是实锤。
 
-### 2.7 待测（下一步）
+### 2.7 待测（已于 12-26 落地，见 2.8）
 
-1. **进 BIOS 查 USB 相关选项**：XHCI Mode / USB 3.0 Support / EHCI Hand-off 之类，截图确认；若 XHCI 被禁用或模式不对，改完再看 SS 口有没有动静。
-2. 用已知可用的 USB 3.0 设备（USB3 移动硬盘 / SSD 盒）在同一批口复测。
-3. 要坐实梵想真假：插到确认正常的 USB3 机器看速度是 5 Gbps 还是 480 Mbps；或 Windows 下用 ChipGenius 看主控型号。
-4. 4 个后置 USB2 + 前置 2 个 USB2 与 HS 端口号的对应关系还没逐一记录（目前只确认 8d26 端口 1/2 是键鼠、3/4/5 是三个「3.0 口」）。
+1. ~~进 BIOS 查 USB 相关选项~~ → **已命中根因**：`xHCI Mode` 原为 `Auto`、`EHCI Hand-off` 原为 `Disabled`（见 2.8）。
+2. ~~用已知可用的 USB 3.0 设备复测~~ → **已通过**：致态 1 TB PSSD 在 `SS01` 跑出 5 Gb/s UASP / **433 MB/s**。
+3. 要坐实梵想 F302 真假：改完 BIOS 后也可直接再插蓝口复验，看是否依然只协商 480 Mb/s。
 
-## 三、声音的另一半：板载 3.5mm 无输出（待办，未改动）
+### 2.8 最终结案（2026-12-26）：BIOS 改两项，USB 3.0 直接跑满 433 MB/s
 
-- HDEF@1B 是 **Realtek ALC897**（`CodecID=0x10ec0897` = 283904151），
-  `AppleALC.kext 1.9.7` + `Lilu 1.7.2` 均已加载，`layout-id=7` 已注入。
-- 但 `AppleHDAController@1B` / `IOHDACodecDevice@1B,0` 都是 `!registered, !matched`，
-  没有 `AppleHDAEngine` 节点，CoreAudio 设备列表里也没有板载输出 → 主板音频口不响。
-- 根因：`AppleALC.kext/Contents/Info.plist` 的 `HDAConfigDefault` 中，
-  CodecID 283904151 (ALC897) 的条目 LayoutID 是 **31、23、21** 等，**没有 7**。
-  当前注入的 7 对该 codec 无匹配布局，AppleALC 无法完成补丁。
-- 建议修复（需重启、要改内置盘 ESP 中的 config.plist）：
-  1. 低风险试法：boot-args 追加 `alcid=31`（不删原 layout-id，alcid 优先），重启验证
-  2. 或把 config.plist `DeviceProperties → Add → PciRoot(0x0)/Pci(0x1B,0x0)` 的
-     `layout-id` 从 `07000000` 改成 `1f000000`（31），重启验证
-  3. 判据：`system_profiler SPAudioDataType` 出现内置输出设备；
-     不行再依次试 23 (`17000000`)、21 (`15000000`)
-  4. 回退：删除 `alcid=` 或把 layout-id 改回 `07000000`
-- 注意：AppleALC 布局号必须同时被 AppleALC 的 HDAConfigDefault 与 AppleHDA
-  的 layout 资源支持，试之前先确认对应 layout 文件存在。
+按 [`08-BIOS调整任务书.md`](08-BIOS调整任务书.md) 进主板 BIOS（AMI Aptio `2.18.1263`），只改了与 USB 相关的两项：
+
+1. `Advanced → USB Configuration → EHCI Hand-off`：`Disabled` → **`Enabled`**
+2. `IntelRCSetup → PCH Configuration → USB Configuration → xHCI Mode`：`Auto` → **`Enabled`**
+
+**重启后实测结果（全部一次过）**：
+
+- **旧 EHCI 退场，XHCI 全接管**：`AppleUSBEHCIPCI` 从 2 变为 **0**，全部端口统一归口 `XHCI@14000000`（`8086:8d31`），开机日志里原有的 `EHC1/EHC2 abortPipe` 报错彻底消失。
+- **原 `USBMap.kext` 精准命中，零外设掉线**：
+  - `HS01`：鼠标接收器 `AULA-SC580EVO_2.4G`（480 Mb/s）
+  - `HS02`：键盘 `FGG NANO 68 V2`（480 Mb/s）
+  - `HS05`（Internal）：`BRCM20702 Hub` → 蓝牙 `BCM_20702B0`（精准回到原先标好内建的 `HS05`）
+  - `HS07`：USB 喇叭 `BT66`（12 Mb/s）
+  - `HS08`：USB 电容麦（12 Mb/s）
+  - **`SS01@14a00000`**：**致态 `SPIRIT PREMIUM` 1 TB PSSD**（`Device Speed = 3` / **Up to 5 Gb/s**，`port-status = 5120`，加载 **`IOUSBMassStorageUASDriver`** UASP 驱动，供电 `900 mA` 可用 / `896 mA` 需求）
+- **实测顺序只读速度**：从 `/Volumes/My PSSD` 读 426 MiB 现有文件到 `/dev/null`，耗时 1.03 s，实测 **`433 MB/s`（`413 MiB/s`）**——相比之前 33 MB/s 提升 **13 倍**，已跑满 USB 3.0 5 Gb/s UASP 实战上限。
+
+## 三、板载 3.5mm（ALC897）说明
+
+> 该项已于 2026-12-25 通过 `layout-id=99` + `SSDT-HPET`（FixHPET）彻底修复，`AppleHDA` 600.2 与 5 个音频引擎均已正常建立；完整排查与验收过程归档于 [`05-OpenCore移植与硬件验收.md`](05-OpenCore移植与硬件验收.md) §4.1（本节旧的未修复待办已精简移除）。
 
 ## 四、工具
 

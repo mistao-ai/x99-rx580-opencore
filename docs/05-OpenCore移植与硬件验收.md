@@ -152,13 +152,13 @@ python3 scripts/run_metal_stress.py
 | 有线网卡 | ✅ RTL8111 | 驱动 `RealtekRTL8111 2.4.3` 加载，`en0` 拿到 DHCP |
 | SATA / TRIM | ✅ Fanxiang SSD（TRIM 已开启）+ WD HDD（NTFS 只读），均 6 Gbps | `SPSerialATADataType`；见 §4.6 |
 | CPU 电源管理 | ✅ XCPM mode=1，`X86PlatformPlugin` 已加载 | IORegistry 与 `kmutil showloaded` |
-| SMC | ✅ VirtualSMC + SMCProcessor + SMCSuperIO（NCT6779D） | 14 核温度、功耗与主板风扇 RPM 实时可读 |
+| SMC | ✅ VirtualSMC + SMCProcessor + SMCSuperIO（BIOS 实机 `NCT5532D`，驱动识别 `NCT6779D`） | 14 核温度、功耗与主板风扇 RPM 实时可读 |
 | USB 电源 / SMBus | ✅ `SSDT-USBX` + `SSDT-SBUS-MCHC` + `DisableRtcChecksum` | `AppleUSBHostResources`（5100/2100 mA）；`SMBS→BUS0` + `MCHC` 生效，见 §4.6 |
-| USB 映射 | ✅ USBMap 15 端口生效 | `ports` HS01/02/03/04/05/07/08/09/12 + SS01~SS06；`port-count=0x15` |
+| USB 映射 | ✅ USBMap 15 端口生效（XHCI 全接管，旧 EHCI 已退场） | `HS01/02/05/07/08` + `SS01` 全部精准命中 |
 | USB 音频 | ✅ USB 喇叭 BT66 / USB 电容麦 | 见 `06-音频与USB排查.md` |
 | 板载声卡 ALC897 | ✅ **已修复** | `layout-id=99` + `SSDT-HPET`；`AppleHDAController@1B` registered/matched，codec `0x10ec0897`，5 个 `AppleHDAEngine`，见 §4.1 |
 | M.2 NVMe | ⛔ **故意屏蔽** | Micron 2200S `1344:5410`，SSDT 伪 class-code 让 `IONVMeFamily` 不绑定 |
-| USB 3.0 | ⚠️ **未跑出 5 Gb/s（待查 BIOS）** | 两块 U 盘在两个后挡板蓝口 + 前面板 20-pin 之间换插，`locationID` 始终落在 EHCI 8d26 端口 3/4/5（480 Mb/s）；XHCI 下 0 设备、SS 口 `port-status` 全 0、`SS01 link-error-count=2016` 不涨；读速 32–33 MB/s；梵想 F302 主控 `058f:6387` 为 USB 2.0 主控。详见 `docs/06` §二 |
+| USB 3.0 | ✅ **已修复（5 Gb/s UASP 满速）** | BIOS 改 `xHCI Mode=Enabled` + `EHCI Hand-off=Enabled`；致态 1 TB PSSD 挂 `SS01` 实测只读 **433 MB/s**；详见 `docs/06` §2.8、`docs/08` |
 | 处理器名称 | ✅ **已修复**：`Intel Xeon E5-2680 v4` | `ProcessorType=0x0F01` + `RestrictEvents` 的 `revcpu`/`revcpuname`，见 §4.5 |
 
 ### 4.1 板载 ALC897：从「无声」到修好（12-25）
@@ -333,9 +333,10 @@ GPU 侧同样用 Geekbench 6.7.1 跑了一轮，结果如下（早于当天开�
 | **RTC CMOS 保护** | `DisableRtcChecksum = False` | 改为 `True` | 重启走时与 BIOS 正常，避免 X99 CMOS 校验错 |
 | **Wi-Fi 内置标记** | `en0` 为 `IOBuiltin=Yes`，`en1`（BCM4360）为 `No` | `DeviceProperties` 新增 `PciRoot(0x0)/Pci(0x1C,0x4)/Pci(0x0,0x0)` → `built-in=01` | `en0` 与 `en1` 均显示 `IOBuiltin=Yes` |
 | **ESP 调试日志清理** | `Misc → Debug → Target = 67`，ESP 根目录堆积 15+ 个 `opencore-*.txt` | `Target` 改为 `3` 并清理旧日志（保留 `-v` 开机跑码） | ESP 根目录仅保留 `EFI/`，`ocvalidate 1.0.7` 通过 |
+| **BIOS 关串口 & EMS** | `serial0`、`UAR1`、`SPCR` 常驻 | BIOS 关 `Serial Port 1`（`NCT5532D SSIO`）与 `EMS Console Redirection` | `networksetup`、`IOACPIPlane`、`ACPI Tables` 均已彻底清除串口与 `SPCR` |
+| **BIOS 修 USB 3.0** | `xHCI Mode=Auto`、`EHCI Hand-off=Disabled`，全口掉 EHCI 33 MB/s | BIOS 改为 `xHCI Mode=Enabled`、`EHCI Hand-off=Enabled` | `AppleUSBEHCIPCI=0`，全外设归位 `XHCI` 原 `USBMap` 端口；`SS01` 致态 PSSD 跑出 **5 Gb/s UASP / 433 MB/s** |
 
 **延后 / 待后续处理项**：
-- BIOS 中关闭不用的板载 COM 串口（`Serial Port = Disabled`），消除 `serial0` 与关机时的 `IOUserDockChannelSerial` `shutdown_stall`；
 - S3 睡眠/唤醒实测（延后）；
 - 板载 ALC897 的 3.5 mm 物理插孔实测；
 - 后续若更换兼容 macOS 的 M.2 NVMe 固态，**务必先把 `SSDT-DNVMe.aml` 设为 `Enabled=False`**（该表按插槽路径 `BR1B.H000` 屏蔽整个 M.2 口）。
