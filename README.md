@@ -3,7 +3,7 @@
 > 华南金牌 X99-4MF PLUS + Xeon E5-2680 v4 + 一张 2048SP 白牌 RX 580，
 > 从锁 300 MHz 的「5 秒真男人」矿卡，到能跑 Metal 2 的黑苹果工作站。
 
-![platform](https://img.shields.io/badge/macOS-15.7.5%20Sequoia-1f6feb)
+![platform](https://img.shields.io/badge/macOS-15.8.5%20Sequoia-1f6feb)
 ![bootloader](https://img.shields.io/badge/OpenCore-1.0.7-2ea043)
 ![gpu](https://img.shields.io/badge/GPU-RX%20580%202048SP%20%EF%BC%886FDF%EF%BC%89%20%E2%86%92%20RX%20570%20%EF%BC%8867DF%EF%BC%89-e36209)
 ![license](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey)
@@ -27,7 +27,7 @@
 
 | 项目 | 状态 | 证据 |
 |---|---|---|
-| macOS | Sequoia 15.7.5 (24G624)，从**内置盘 ESP** 启动 | `boot-device-path` 指向内置盘；拔掉 U 盘正常引导 |
+| macOS | Sequoia **15.8.5 (24H350)**，从**内置盘 ESP** 启动（15.7.5 OTA 升级后用 OCLP 2.5.1 补回 Wi-Fi，全项零回归） | `boot-device-path` 指向内置盘；拔掉 U 盘正常引导 |
 | 显卡 | 原生 **AMD Radeon RX 570**，8 GB，Metal 2，H.264/HEVC 硬解硬编 | `MTLCreateSystemDefaultDevice()` 非空，`AMDEllesmereGraphicsAccelerator` 10 个实例，VideoToolbox 硬解/硬编均开启 |
 | Metal 计算 | 20 s / 495 次 dispatch / **3.401 TFLOPS** / **0 错误** | `data/metal_stress_result.txt` |
 | 显存带宽 | 4 s / 605 次拷贝 / **162.2 GB/s** / 校验无错误 | 同上 |
@@ -60,7 +60,7 @@
 | 有线 | Realtek RTL8111 |
 | 存储 | Fanxiang S100PRO 1 TB SATA SSD（已合并为整盘 macOS APFS + 800 MB ESP，TRIM 已开启） + 西数 500 GB HDD（NTFS 只读挂载）；M.2 位是一块被故意屏蔽的 Micron 2200S NVMe |
 | 引导 | OpenCore 1.0.7，SMBIOS `iMacPro1,1`，OpenCore Legacy Patcher 2.5.1 |
-| 系统 | macOS Sequoia 15.7.5 (24G624) |
+| 系统 | macOS Sequoia 15.8.5 (24H350) |
 
 ---
 
@@ -87,7 +87,7 @@
 | 2026-08-30 | 核显机盲刷回原厂备份，**满血复活**；黑神话 1080p 低画质平均 62 FPS |
 | 2026-12-24 | 装 Sequoia 黑苹果：OCLP 修 Wi-Fi、VBIOS 三字节改 67DF、删注入、Metal 压测通过 |
 | 2026-12-25 | EFI 迁入内置盘 800 MB ESP；全硬件巡检；排查 USB 音频与麦克风；**声卡 ALC897 修复**（layout 99 + SSDT-HPET）；实测 USB 3.0（全口掉 EHCI 2.0，曾误判梵想 F302 为 2.0 主控） |
-| 2026-12-26 | `disk0` 合并为整盘 1 TB APFS；深度体检补齐 SATA SSD TRIM、`SSDT-USBX`、`SSDT-SBUS-MCHC`、`DisableRtcChecksum`、Wi-Fi `built-in`、清理 ESP 日志；进 BIOS 关 COM 串口 & EMS，改 `xHCI Mode=Enabled` + `EHCI Hand-off=Enabled`，**4 个物理 USB 3.0 口全跑 5 Gb/s（致态 433 MB/s）**、**给梵想 F302 平反（108.2 MB/s）**，定型 14 口 `USBMap.kext` |
+| 2026-12-26 | `disk0` 合并为整盘 1 TB APFS；深度体检补齐 SATA SSD TRIM、`SSDT-USBX`、`SSDT-SBUS-MCHC`、`DisableRtcChecksum`、Wi-Fi `built-in`、清理 ESP 日志；进 BIOS 关 COM 串口 & EMS，改 `xHCI Mode=Enabled` + `EHCI Hand-off=Enabled`，**4 个物理 USB 3.0 口全跑 5 Gb/s（致态 433 MB/s）**、**给梵想 F302 平反（108.2 MB/s）**，定型 14 口 `USBMap.kext`；随后 OTA 升级至 **macOS Sequoia 15.8.5（24H350）**并重打 OCLP 2.5.1 根补丁，全项零回归 |
 
 详细叙事见 [`docs/01-时间线.md`](docs/01-时间线.md)，8 月完整排查报告原文见 [`archive/reports/显卡锁频排查报告-2026-08-29.md`](archive/reports/显卡锁频排查报告-2026-08-29.md)。
 
