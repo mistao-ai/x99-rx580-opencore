@@ -8,7 +8,7 @@
 archive/roms/*.rom
 archive/roms/*.bin
 
-# 本地备份 / 含 SMBIOS 序列号的 EFI 不入库
+# 本地备份 / 含真实 SMBIOS 序列号的本地 EFI 备份不入库
 *.plist.bak
 efi-backup/
 

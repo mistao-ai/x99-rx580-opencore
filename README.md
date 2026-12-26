@@ -100,6 +100,7 @@
 ├── README.md                          ← 你在这里
 ├── LICENSE / LICENSE-docs
 ├── assets/x99-4mf-plus.png            ← 主板规格图（来源：主板商品页截图）
+├── EFI/                               ← 脱敏版 OpenCore 1.0.7 完整引导（含 14 口 USBMap 与自编 SSDT；用前请读 EFI/README.md 重生三码）
 ├── docs/
 │   ├── 01-时间线.md                    ← 完整叙事（3 月→12 月）
 │   ├── 02-显卡5秒真男人复盘.md           ← 8.29 排查的精华与结局
@@ -128,7 +129,7 @@
 │   └── roms/                           ← 你的两份 ROM 本地存档（默认 .gitignore，不随仓库发布）
 ```
 
-> ⚠️ **仓库不含 ROM 二进制与 EFI 目录。** ROM 属于厂商固件，且 EFI 的 `config.plist` 含 SMBIOS 序列号等隐私信息；本仓库只提供补丁脚本、脱敏文档、哈希与数据。`archive/roms/` 与 `video/`（视频分镜表、口播稿）仅作本机存档，已被 `.gitignore` 排除，**请勿提交到公开仓库**。
+> ⚠️ **仓库不含 VBIOS ROM 二进制，但已提供脱敏版 `EFI/` 目录。** 显卡 ROM 属于厂商固件且因卡而异，仓库只提供补丁脚本与哈希；`EFI/OC/config.plist` 已移除本机真实 SMBIOS 序列号、MLB、UUID 与网卡 MAC，**直接套用前请务必先阅读 [`EFI/README.md`](EFI/README.md)**（用 `GenSMBIOS` 重新生成三码，若用兼容 M.2 固态请禁用 `SSDT-DNVMe.aml`）。`archive/roms/` 与 `video/` 仅作本机存档，已被 `.gitignore` 排除，**请勿提交到公开仓库**。
 
 ---
 
