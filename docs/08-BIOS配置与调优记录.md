@@ -57,6 +57,6 @@
 |---|---|---|---|
 | **板载 COM 串口** | `networksetup` 出现 `Built-in Serial Port (serial0)`，`IOACPIPlane` 有 `UAR1`，ACPI 有 `SPCR` 表 | `serial0`、`UAR1`、`SPCR`（`false`）**全部彻底消失** | ✅ |
 | **USB 控制器接管** | 两颗旧 EHCI（`8d26` / `8d2d`）劫持全部设备，`XHCI` 下 0 设备，开机刷 `abortPipe` 报错 | `AppleUSBEHCIPCI` 归零，全部端口统一由原生 **`XHCI (8086:8d31)`** 接管，无 `abortPipe` 报错 | ✅ |
-| **`USBMap.kext` 命中率** | 键鼠、蓝牙、音频全落 EHCI，原先标成内建的 `HS05` 一直空置 | 全部 6 个外设精准命中原 `USBMap` 端口（`HS01` 鼠标、`HS02` 键盘、`HS05` 蓝牙、`HS07` 喇叭、`HS08` 电容麦、`SS01` PSSD），**零掉线、无需重做映射** | ✅ |
-| **USB 3.0 实测速度** | 蓝口与前置 20-pin 全掉 480 Mb/s，读速 32–33 MB/s | 致态 `SPIRIT PREMIUM` 1 TB PSSD 挂载 `SS01@14a00000`，协商 **5 Gb/s（`Device Speed=3`）+ UASP（`IOUSBMassStorageUASDriver`）**，顺序只读 **`433 MB/s`（`413 MiB/s`）**（提速 13 倍） | ✅ |
+| **`USBMap.kext` 最终映射** | 原 15 口含 2 个幽灵口（`SS03/04`）且缺前置 C 口 2.0 通道 | 改 BIOS 后原外设零掉线全部归位 `XHCI`；进一步全口探测后定型为 **14 口 `USBMap.kext`（v1.2）**：移除幽灵口 `SS03/04`，补齐前置 USB-C 2.0 伴随口 `HS10`（与 `SS05` 配对，`UsbConnector=9`），保留全部 4 个真 3.0 口与 10 个 2.0 口 | ✅ |
+| **USB 3.0 全口实测速度** | 蓝口与前置 20-pin 全掉 480 Mb/s，读速 32–33 MB/s | **全部 4 个物理 3.0 口（后置 `SS01/SS02` + 前置 `SS05/SS06`）均实测 5 Gb/s**：致态 PSSD 在 `SS01` 跑出 **433 MB/s** UASP（提速 13 倍），前置 `SS06` 测得金士顿 DT 3.0 **87.9 MB/s**、梵想 F302 **108.2 MB/s**（正式平反非假 3.0），前置 `SS05` 致态 5 Gb/s UASP 零链路错误 | ✅ |
 | **核心保底项复查** | 28 线程、`XCPM mode=1`、SATA TRIM、`USBX`、`en0`/`en1` `built-in` | 全部保持正常，零回归 | ✅ |

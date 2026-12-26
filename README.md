@@ -43,7 +43,7 @@
 | GPU 性能 | Geekbench 6 Compute (**OpenCL**) **33769**；识别为 AMD Radeon RX 570，32 CU，最高频率 1284 MHz，8 GB，成绩正常 | [`/v6/compute/7027032`](https://browser.geekbench.com/v6/compute/7027032)；分析见 `docs/05` §4.4 |
 | 音视频 | HDMI 音频正常；USB 喇叭 / USB 电容麦正常 | `docs/06-音频与USB排查.md` |
 | 声卡 | 板载 ALC897 **已修复**：`layout-id=99` + `SSDT-HPET`，Built-in Speaker / Headphone / Line In / Mic 全部枚举 | `SPAudioDataType`；`AppleHDA` 600.2 已加载；过程见 `docs/05` §4.1 |
-| USB 3.0 | ✅ **已修复（5 Gb/s UASP 满速）**：BIOS 改 `xHCI Mode=Enabled` + `EHCI Hand-off=Enabled`，致态 PSSD 实测只读 **433 MB/s**；全外设零掉线命中原 `USBMap` | `SS01@14a00000`（`Device Speed=3`、`IOUSBMassStorageUASDriver`）；见 `docs/06` §2.8、`docs/08` |
+| USB 3.0 | ✅ **已修复（4 个物理 3.0 口全跑 5 Gb/s）**：BIOS 改 `xHCI Mode=Enabled` + `EHCI Hand-off=Enabled`，定型 **14 口 `USBMap.kext`**（删幽灵口 `SS03/04`，补前置 C 口 2.0 `HS10`）；致态 PSSD **433 MB/s** UASP、梵想 F302 **108.2 MB/s**（正式平反）、金士顿 DT 3.0 **87.9 MB/s** | `SS01/02/05/06` 均 5 Gb/s、`IOUSBMassStorageUASDriver`；见 `docs/06` §2.8–2.9、`docs/08` |
 | 屏蔽项 | M.2 NVMe Micron 2200S **故意屏蔽**（macOS 不兼容会 panic） | `SSDT-DNVMe.aml` |
 
 ---
@@ -86,8 +86,8 @@
 | 2026-08-29 | 刷入最匹配的 Sapphire 中国版 #282854，仍锁 300；写成长篇排查报告；深夜卡过不了 POST |
 | 2026-08-30 | 核显机盲刷回原厂备份，**满血复活**；黑神话 1080p 低画质平均 62 FPS |
 | 2026-12-24 | 装 Sequoia 黑苹果：OCLP 修 Wi-Fi、VBIOS 三字节改 67DF、删注入、Metal 压测通过 |
-| 2026-12-25 | EFI 迁入内置盘 800 MB ESP；全硬件巡检；排查 USB 音频与麦克风；**声卡 ALC897 修复**（layout 99 + SSDT-HPET）；实测 USB 3.0（全口 2.0，发现梵想假主控） |
-| 2026-12-26 | `disk0` 合并为整盘 1 TB APFS；深度体检补齐 SATA SSD TRIM、`SSDT-USBX`、`SSDT-SBUS-MCHC`、`DisableRtcChecksum`、Wi-Fi `built-in`、清理 ESP 日志；进 BIOS 关 COM 串口 & EMS，改 `xHCI Mode=Enabled` + `EHCI Hand-off=Enabled`，**USB 3.0 满速复活（433 MB/s）** |
+| 2026-12-25 | EFI 迁入内置盘 800 MB ESP；全硬件巡检；排查 USB 音频与麦克风；**声卡 ALC897 修复**（layout 99 + SSDT-HPET）；实测 USB 3.0（全口掉 EHCI 2.0，曾误判梵想 F302 为 2.0 主控） |
+| 2026-12-26 | `disk0` 合并为整盘 1 TB APFS；深度体检补齐 SATA SSD TRIM、`SSDT-USBX`、`SSDT-SBUS-MCHC`、`DisableRtcChecksum`、Wi-Fi `built-in`、清理 ESP 日志；进 BIOS 关 COM 串口 & EMS，改 `xHCI Mode=Enabled` + `EHCI Hand-off=Enabled`，**4 个物理 USB 3.0 口全跑 5 Gb/s（致态 433 MB/s）**、**给梵想 F302 平反（108.2 MB/s）**，定型 14 口 `USBMap.kext` |
 
 详细叙事见 [`docs/01-时间线.md`](docs/01-时间线.md)，8 月完整排查报告原文见 [`archive/reports/显卡锁频排查报告-2026-08-29.md`](archive/reports/显卡锁频排查报告-2026-08-29.md)。
 
@@ -155,7 +155,7 @@
 
 > 历史已解决项（板载 ALC897、CPU 睿频、处理器名称、SATA TRIM / USBX / SMBus / RTC / Wi-Fi built-in、BIOS 关串口与 **USB 3.0 5 Gb/s 满速 433 MB/s**）均已归档至上方「最终验收」表及 [`docs/05`](docs/05-OpenCore移植与硬件验收.md)、[`docs/06`](docs/06-音频与USB排查.md)、[`docs/08`](docs/08-BIOS配置与调优记录.md)。
 
-- **睡眠 / 唤醒与 3.5 mm 物理插孔实测（延后待测）**：目前 `sleep=0` 尚未实测 S3 睡眠/唤醒；板载 ALC897 已通过驱动层验收但尚未实插耳机/麦。另 USB 3.0 已在 `SS01` 实测满速 `433 MB/s`，其余蓝口/前置 20-pin 可按需顺手换插验证。
+- **睡眠 / 唤醒与 3.5 mm 物理插孔实测（延后待测）**：目前 `sleep=0` 尚未实测 S3 睡眠/唤醒；板载 ALC897 已通过驱动层验收但尚未实插耳机/麦。
 - **Windows 下装 AMD 驱动报 Code 43（预期行为，不是故障）**：刷过三字节的 VBIOS 动了 PCIR Device ID 与校验字节，AMD 官方驱动加载时会校验 VBIOS 签名，过不了就把设备判为异常 → 设备管理器里出现黄色感叹号 /「该设备无法启动（代码 43）」，显卡被识别为 RX 570 但 3D 加速与驱动面板不可用，只剩基本显示。**硬件没坏、驱动也没装错**；macOS（Metal 2，3.4 TFLOPS）与 Linux `amdgpu` 都没有这道签名校验，照常工作。要让卡回 Windows 正常用：在 Windows 下跑 `archive/windows-flash/Restore-STOCK-VBIOS.cmd` 刷回原厂 VBIOS（原厂 ROM 在 `archive/roms/` 本地存档，哈希见 `data/SHA256SUMS`）即可。详见 [`docs/03-VBIOS三字节手术.md`](docs/03-VBIOS三字节手术.md) §3.4。
 
 ---

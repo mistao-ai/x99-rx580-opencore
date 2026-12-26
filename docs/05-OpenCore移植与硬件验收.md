@@ -334,7 +334,7 @@ GPU 侧同样用 Geekbench 6.7.1 跑了一轮，结果如下（早于当天开�
 | **Wi-Fi 内置标记** | `en0` 为 `IOBuiltin=Yes`，`en1`（BCM4360）为 `No` | `DeviceProperties` 新增 `PciRoot(0x0)/Pci(0x1C,0x4)/Pci(0x0,0x0)` → `built-in=01` | `en0` 与 `en1` 均显示 `IOBuiltin=Yes` |
 | **ESP 调试日志清理** | `Misc → Debug → Target = 67`，ESP 根目录堆积 15+ 个 `opencore-*.txt` | `Target` 改为 `3` 并清理旧日志（保留 `-v` 开机跑码） | ESP 根目录仅保留 `EFI/`，`ocvalidate 1.0.7` 通过 |
 | **BIOS 关串口 & EMS** | `serial0`、`UAR1`、`SPCR` 常驻 | BIOS 关 `Serial Port 1`（`NCT5532D SSIO`）与 `EMS Console Redirection` | `networksetup`、`IOACPIPlane`、`ACPI Tables` 均已彻底清除串口与 `SPCR` |
-| **BIOS 修 USB 3.0** | `xHCI Mode=Auto`、`EHCI Hand-off=Disabled`，全口掉 EHCI 33 MB/s | BIOS 改为 `xHCI Mode=Enabled`、`EHCI Hand-off=Enabled` | `AppleUSBEHCIPCI=0`，全外设归位 `XHCI` 原 `USBMap` 端口；`SS01` 致态 PSSD 跑出 **5 Gb/s UASP / 433 MB/s** |
+| **BIOS 修 USB 3.0 & 14 口 USBMap** | `xHCI Mode=Auto`、`EHCI Hand-off=Disabled`，全口掉 EHCI 33 MB/s；原 USBMap 含幽灵口 `SS03/04` 且缺 `HS10` | BIOS 改为 `xHCI Mode=Enabled`、`EHCI Hand-off=Enabled`；定型 **14 口 `USBMap.kext`**（删 `SS03/04`，补前置 C 口 2.0 `HS10`） | `AppleUSBEHCIPCI=0`，**4 个物理 3.0 口（`SS01/02/05/06`）全部跑通 5 Gb/s**：致态 PSSD **433 MB/s** UASP、梵想 F302 **108.2 MB/s**（平反）、金士顿 DT 3.0 **87.9 MB/s**；详见 `docs/06` §2.9 |
 
 **延后 / 待后续处理项**：
 - S3 睡眠/唤醒实测（延后）；
