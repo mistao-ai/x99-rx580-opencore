@@ -1,6 +1,12 @@
 # 脱敏版 OpenCore 1.0.7 EFI（华南金牌 X99-4MF PLUS）
 
 > 本目录为实机稳定运行 **macOS Sequoia 15.7.5 / 15.8.5（24H350）** 的完整 OpenCore `1.0.7` 引导目录，已移除本机真实 SMBIOS 三码与 MAC 地址，并通过 `ocvalidate 1.0.7` 零报错校验。
+>
+> ⚠️ **适用边界（换机 / 换 BIOS / 换 CPU 必看）**：本 EFI 是**针对本机实机定制的引导包，不是通用 X99 EFI**，仅验证于 **华南金牌 X99-4MF PLUS + AMI BIOS `2.18.1263` + Xeon E5-2680 v4**。
+> - `SSDT-HPET.aml` + 4 条 ACPI 二进制 Patch、`SSDT-SBUS-MCHC.aml`（`SMBS` 路径）、`SSDT-DNVMe.aml`（`BR1B.H000` 路径）均由本机 DSDT 生成；
+> - `USBMap.kext`（14 口）与 `DeviceProperties` PCI 路径均按本机实测端口/插槽定型；
+> - `Cpuid1Data`、`ProcessorType=3841`、`revcpuname`、`AppleXcpmForceBoost=True` 针对 E5-2680 v4 配置；
+> - **`ocvalidate` 通过仅表示 `config.plist` 语法与结构合规，不代表这些补丁与他机 DSDT / BIOS / 硬件匹配**。换主板、BIOS 版本或 CPU 时，必须先备份原有引导，并按自己机器的 DSDT 重新生成或校验 ACPI Patch、`SSDT-HPET` 与 `USBMap.kext`。
 
 ---
 
@@ -70,11 +76,11 @@
 | `CpuTscSync.kext` | 1.1.2 | X99 多核 TSC 同步 |
 | `RestrictEvents.kext` | 1.1.6 | `revpatch=sbvmm,cpuname`（OTA 推送 + 关于本机 CPU 名称） |
 | `USBMap.kext` | 1.2 | 华南 X99-4MF PLUS 实测 **14 口**定制映射（4 个 5 Gb/s 3.0 口 `SS01/02/05/06` + 10 个 2.0 口 `HS01/02/03/04/05(内建蓝牙)/07/08/09/10/12`，无 `XhciPortLimit`） |
-| `IOSkywalkFamily.kext` + `IO80211FamilyLegacy.kext` + `AMFIPass.kext` | 1.0 / 12.0 / 1.4.1 | OCLP Sequoia BCM4360 无线驱动套件（`MinKernel=24.0.0`, `MaxKernel=24.99.99`） |
+| `IOSkywalkFamily.kext` + `IO80211FamilyLegacy.kext` + `AMFIPass.kext` | OCLP 1.2.0 (`Info.plist` 1.0) / OCLP 1.0.0 (`Info.plist` 12.0, `1200.12.2b1`) / 1.4.1 | OCLP Sequoia BCM4360 无线驱动套件（`MinKernel=24.0.0`, `MaxKernel=24.99.99`；含插件 `AirPortBrcmNIC` 14.0） |
 
 ---
 
-## 四、免责声明
+## 四、免责声明与第三方许可
 
-- 本 EFI 仅按实机配置整理并验证，请先备份自己原有引导分区（建议准备独立应急 U 盘），再用 `ocvalidate 1.0.7` 校验修改后的 `config.plist`。
-- `IOSkywalkFamily.kext` 与 `IO80211FamilyLegacy.kext` 为 OpenCore Legacy Patcher 用于恢复旧款博通无线网卡的驱动组件，版权归属原权利人；本目录仅作学习交流与同平台复现参考。
+- 本 EFI 仅按本机实机配置整理并验证，请先备份自己原有引导分区（建议准备独立应急 U 盘），再用 `ocvalidate 1.0.7` 校验修改后的 `config.plist`（注意 `ocvalidate` 只校验结构合法性，不能替代实机 DSDT/硬件匹配验证）。
+- 本目录包含的 OpenCore、驱动与 Kext（含 GPL-3.0-or-later 的 EfiFs `exfat_x64.efi`、GPL-2.0 的 `RealtekRTL8111.kext`、Apple 专有 `HfsPlus.efi` 以及 OCLP 打包的 Apple 衍生无线组件 `IOSkywalkFamily.kext` / `IO80211FamilyLegacy.kext`）**不受仓库 MIT / CC BY-SA 4.0 许可覆盖**，各组件版权、许可证与上游源码地址请见根目录 [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)。其中 `exfat_x64.efi` 仅用于读取 exFAT 恢复 U 盘，如不需要可在 `config.plist` 中禁用并移除。

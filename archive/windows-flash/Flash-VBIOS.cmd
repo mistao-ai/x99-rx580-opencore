@@ -2,11 +2,18 @@
 setlocal EnableDelayedExpansion
 cd /d "%~dp0"
 
-set "T315=%~dp0..\tools\amdvbflash_win_3.15\amdvbflash.exe"
-set "TARGET=%~dp0vbios-67DF-FLASH.rom"
-set "STOCK=%~dp0vbios-6FDF-STOCK-BACKUP.rom"
-set "OUT=%~dp0..\from-Windows\flash-result"
-set "EXPECT=8800764358ADA7A58525764A36611BA17C39EBD052394D28EE833417391B239C"
+REM ============================================================
+REM  NOTE: Paths and SHA-256 below are recorded from the author's
+REM  own RX 580 2048SP card and USB layout. If you are flashing a
+REM  different card, dump your OWN stock ROM, patch it with
+REM  scripts/vbios_patch.py, and update T315 / TARGET / STOCK /
+REM  EXPECT (or pass them via environment variables) before running.
+REM ============================================================
+if not defined T315 set "T315=%~dp0..\tools\amdvbflash_win_3.15\amdvbflash.exe"
+if not defined TARGET set "TARGET=%~dp0vbios-67DF-FLASH.rom"
+if not defined STOCK set "STOCK=%~dp0vbios-6FDF-STOCK-BACKUP.rom"
+if not defined OUT set "OUT=%~dp0..\from-Windows\flash-result"
+if not defined EXPECT set "EXPECT=8800764358ADA7A58525764A36611BA17C39EBD052394D28EE833417391B239C"
 
 echo ============================================================
 echo  Flash patched VBIOS 1002:6FDF to 1002:67DF (adapter 0)
@@ -61,7 +68,7 @@ if not exist "%OUT%\preflash-check.rom" (
 fc /b "%OUT%\preflash-check.rom" "%STOCK%" > "%OUT%\preflash-compare.txt" 2>&1
 if errorlevel 1 (
   echo [STOP] Current card content does NOT match the stock backup in this folder.
-  echo        Do not continue. Copy the flash-result folder back for review.
+  echo        Do not continue. Inspect the logs in "%OUT%" before retrying.
   pause
   exit /b 1
 )
@@ -104,8 +111,8 @@ echo ============================================================
 echo  Next steps:
 echo    1. Shut down Windows completely. Do NOT use Restart.
 echo    2. Wait about 10 seconds, then power on.
-echo    3. Boot macOS from the USB OpenCore entry as usual.
-echo    4. Tell me the result so I can remove the device-id spoof and verify Metal.
+echo    3. Boot macOS via OpenCore (internal ESP or recovery USB).
+echo    4. Remove the GPU device-id injection from EFI\OC\config.plist and verify Metal.
 echo ============================================================
 echo.
 pause
@@ -120,7 +127,7 @@ echo ============================================================
 set "ANS2="
 set /p "ANS2=Type RESTORE and press Enter to write the STOCK VBIOS back now (recommended), or just Enter to stop: "
 if /i not "%ANS2%"=="RESTORE" (
-  echo Stopped. Do NOT power off. Bring the flash-result folder back for review.
+  echo Stopped. Do NOT power off. Inspect the logs in "%OUT%" before taking further action.
   pause
   exit /b 2
 )
@@ -129,14 +136,14 @@ echo Restoring stock VBIOS...
 type "%OUT%\restore.log"
 findstr /i /c:"verified" "%OUT%\restore.log" >nul
 if errorlevel 1 (
-  echo [WARN] Restore did not report verification success. Stop and report back. Do not power off.
+  echo [WARN] Restore did not report verification success. Do NOT power off. Inspect "%OUT%\restore.log".
   pause
   exit /b 3
 )
 "%T315%" -s 0 "%OUT%\restore-readback.rom" > "%OUT%\restore-dump.log" 2>&1
 fc /b "%OUT%\restore-readback.rom" "%STOCK%" > "%OUT%\restore-compare.txt" 2>&1
 if errorlevel 1 (
-  echo [WARN] Restore readback differs. Stop and report back. Do not power off.
+  echo [WARN] Restore readback differs. Do NOT power off. Inspect "%OUT%\restore-compare.txt".
   pause
   exit /b 4
 )
@@ -149,7 +156,7 @@ exit /b 0
 echo.
 echo ============================================================
 echo  [STOP] Readback check failed. Do NOT power off.
-echo  Bring the flash-result folder back for review.
+echo  Bring or inspect the logs in "%OUT%" before powering off.
 echo ============================================================
 echo.
 pause

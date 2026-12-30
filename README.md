@@ -98,7 +98,8 @@
 ```
 .
 ├── README.md                          ← 你在这里
-├── LICENSE / LICENSE-docs
+├── LICENSE / LICENSE-docs             ← 作者原创脚本（MIT）与文档/数据（CC BY-SA 4.0）许可
+├── THIRD_PARTY_NOTICES.md             ← EFI 第三方组件与图片资源的版权/许可证及 GPL 源码来源
 ├── assets/x99-4mf-plus.png            ← 主板规格图（来源：主板商品页截图）
 ├── EFI/                               ← 脱敏版 OpenCore 1.0.7 完整引导（含 14 口 USBMap 与自编 SSDT；用前请读 EFI/README.md 重生三码）
 ├── docs/
@@ -129,7 +130,9 @@
 │   └── roms/                           ← 你的两份 ROM 本地存档（默认 .gitignore，不随仓库发布）
 ```
 
-> ⚠️ **仓库不含 VBIOS ROM 二进制，但已提供脱敏版 `EFI/` 目录。** 显卡 ROM 属于厂商固件且因卡而异，仓库只提供补丁脚本与哈希；`EFI/OC/config.plist` 已移除本机真实 SMBIOS 序列号、MLB、UUID 与网卡 MAC，**直接套用前请务必先阅读 [`EFI/README.md`](EFI/README.md)**（用 `GenSMBIOS` 重新生成三码，若用兼容 M.2 固态请禁用 `SSDT-DNVMe.aml`）。`archive/roms/` 与 `video/` 仅作本机存档，已被 `.gitignore` 排除，**请勿提交到公开仓库**。
+> ⚠️ **仓库不含 VBIOS ROM 二进制，但已提供脱敏版 `EFI/` 目录。** 显卡 ROM 属于厂商固件且因卡而异，仓库只提供补丁脚本与哈希；`EFI/OC/config.plist` 已移除本机真实 SMBIOS 序列号、MLB、UUID 与网卡 MAC，**直接套用前请务必先阅读 [`EFI/README.md`](EFI/README.md)**（用 `GenSMBIOS` 重新生成三码，换主板/BIOS/CPU 时需重做 DSDT 相关补丁与 `USBMap.kext`，若用兼容 M.2 固态请禁用 `SSDT-DNVMe.aml`）。`archive/roms/` 与 `video/` 仅作本机存档，已被 `.gitignore` 排除，**请勿提交到公开仓库**。
+>
+> ℹ️ **关于 Git 历史脱敏说明**：当前 `HEAD` 所有文件均已脱敏（且本机真实 SMBIOS 序列号 / UUID / MAC 从未提交过）；但早期历史提交（`a998292` 之前）保留了脱敏前的两块普通 U 盘出厂序列号，仓库未对历史做 `force-push` 重写。
 
 ---
 
@@ -137,16 +140,16 @@
 
 > 前提：你有一张 `1002:6FDF` 的白牌 RX 580 2048SP，以及能进 Windows + 能正常启动的 macOS。
 
-1. **备份原厂 VBIOS（最重要）**  
-   Windows 下装 `AMDVBFlashDriverInstaller.exe`，用 `amdvbflash.exe -s 0 dump1.rom` 读两遍并逐字节比对，留存 SHA-256。
+1. **备份原厂 VBIOS（硬性前置，最重要）**  
+   **本仓库不含任何 ROM 文件，没有拿到自己卡的双份原厂 dump 前不要开始刷写。** Windows 下装 `AMDVBFlashDriverInstaller.exe`，用 `amdvbflash.exe -s 0 dump1.rom` 读两遍并逐字节比对，留存 SHA-256。
 2. **打补丁**  
-   `python3 scripts/vbios_patch.py dump1.rom patched.rom`，脚本只改三处：strap `0xFD→0x7D`、PCIR Device ID `6F→67`、legacy 校验字节。
+   `python3 scripts/vbios_patch.py dump1.rom patched.rom`，脚本会先校验输入 legacy 校验和与镜像结构，只改三处：strap `0xFD→0x7D`、PCIR Device ID `6F→67`（兼容 Legacy 与 UEFI/GOP 镜像）、legacy 校验字节。
 3. **刷入**  
-   `amdvbflash -unlockrom 0` → `amdvbflash -p 0 patched.rom -fa -fp` → 回读比对 → **完全关机**再开机。
+   `amdvbflash -unlockrom 0` → `amdvbflash -p 0 patched.rom -fa -fp` → 回读比对并留档哈希 → **完全关机**再开机。（`archive/windows-flash/` 的批处理内置的是作者本卡路径与哈希，复现他卡时需先修改顶部变量或改用通用命令。）
 4. **移除注入**  
-   删掉 `DeviceProperties` 里显卡的 `device-id=df670000`，只保留声卡等必要项；`ocvalidate` 校验。
+   挂载你的 ESP 分区后运行 `python3 scripts/remove_deviceid_inject.py /Volumes/ESP/EFI/OC/config.plist`（会自动创建 `.bak` 备份），或手工删掉 `DeviceProperties` 里显卡的 `device-id=df670000`；用 `ocvalidate` 校验。
 5. **验收**  
-   查 `system_profiler SPDisplaysDataType` 是否出现 Metal；再运行 `scripts/run_metal_stress.py`，看算力能否上 3 TFLOPS 且 0 错误。
+   查 `system_profiler SPDisplaysDataType` 是否出现 Metal；再在已安装 Xcode Command Line Tools（提供 `swift` 工具链）的 macOS 上运行 `python3 scripts/run_metal_stress.py`（默认写入 `data/metal_stress_result.txt`，可用 `-o` 指定输出路径），看算力能否上 3 TFLOPS 且 0 错误。
 
 详细步骤与每一步的判据见 [`docs/03-VBIOS三字节手术.md`](docs/03-VBIOS三字节手术.md)。
 
@@ -157,7 +160,7 @@
 > 历史已解决项（板载 ALC897、CPU 睿频、处理器名称、SATA TRIM / USBX / SMBus / RTC / Wi-Fi built-in、BIOS 关串口与 **USB 3.0 5 Gb/s 满速 433 MB/s**）均已归档至上方「最终验收」表及 [`docs/05`](docs/05-OpenCore移植与硬件验收.md)、[`docs/06`](docs/06-音频与USB排查.md)、[`docs/08`](docs/08-BIOS配置与调优记录.md)。
 
 - **睡眠 / 唤醒与 3.5 mm 物理插孔实测（延后待测）**：目前 `sleep=0` 尚未实测 S3 睡眠/唤醒；板载 ALC897 已通过驱动层验收但尚未实插耳机/麦。
-- **Windows 下装 AMD 驱动报 Code 43（预期行为，不是故障）**：刷过三字节的 VBIOS 动了 PCIR Device ID 与校验字节，AMD 官方驱动加载时会校验 VBIOS 签名，过不了就把设备判为异常 → 设备管理器里出现黄色感叹号 /「该设备无法启动（代码 43）」，显卡被识别为 RX 570 但 3D 加速与驱动面板不可用，只剩基本显示。**硬件没坏、驱动也没装错**；macOS（Metal 2，3.4 TFLOPS）与 Linux `amdgpu` 都没有这道签名校验，照常工作。要让卡回 Windows 正常用：在 Windows 下跑 `archive/windows-flash/Restore-STOCK-VBIOS.cmd` 刷回原厂 VBIOS（原厂 ROM 在 `archive/roms/` 本地存档，哈希见 `data/SHA256SUMS`）即可。详见 [`docs/03-VBIOS三字节手术.md`](docs/03-VBIOS三字节手术.md) §3.4。
+- **Windows 下装 AMD 驱动报 Code 43（预期行为，不是故障）**：刷过三字节的 VBIOS 动了 PCIR Device ID 与校验字节，AMD 官方驱动加载时会校验 VBIOS 签名，过不了就把设备判为异常 → 设备管理器里出现黄色感叹号 /「该设备无法启动（代码 43）」，显卡被识别为 RX 570 但 3D 加速与驱动面板不可用，只剩基本显示。**硬件没坏、驱动也没装错**；macOS（Metal 2，3.4 TFLOPS）与 Linux `amdgpu` 都没有这道签名校验，照常工作。要让卡回 Windows 正常用：在 Windows 下使用**你自己事先备份的原厂 ROM**（公开仓库不包含 ROM，作者本机归档在被 `.gitignore` 排除的 `archive/roms/`，本卡参考哈希见 `data/SHA256SUMS`），确认 `EXPECT_STOCK` 哈希无误后跑 `archive/windows-flash/Restore-STOCK-VBIOS.cmd` 刷回原厂 VBIOS 即可。详见 [`docs/03-VBIOS三字节手术.md`](docs/03-VBIOS三字节手术.md) §3.4。
 
 ---
 
@@ -182,5 +185,6 @@
 
 ## 许可
 
-- 代码（`scripts/`）：MIT，见 [`LICENSE`](LICENSE)
-- 文档与数据（其余）：CC BY-SA 4.0，见 [`LICENSE-docs`](LICENSE-docs)
+- 原创脚本（`scripts/`、`archive/windows-flash/*.cmd`）：MIT，见 [`LICENSE`](LICENSE)
+- 原创文档与数据（`README.md`、`docs/`、`data/`、`archive/reports/` 等）：CC BY-SA 4.0，见 [`LICENSE-docs`](LICENSE-docs)
+- 第三方二进制与图片（`EFI/` 内 OpenCore / Kexts / 驱动（含 GPLv3 `exfat_x64.efi`、GPLv2 `RealtekRTL8111.kext`、Apple/OCLP 组件）及 `assets/x99-4mf-plus.png`）：不适用上述仓库许可证，各自归原权利人所有并沿用其原始许可证，详见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)

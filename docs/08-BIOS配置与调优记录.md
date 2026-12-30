@@ -1,7 +1,7 @@
 # 08 · BIOS 配置与调优记录（华南金牌 X99-4MF PLUS）
 
 > **平台**：华南金牌 X99-4MF PLUS（Intel X99 / C612 芯片组，**AMI Aptio Setup Utility `Version 2.18.1263` (2024)**；BIOS 实机 Super IO 芯片为 **`NCT5532D`**，`SMCSuperIO` 驱动按兼容 ID 识别为 `NCT6779D`）。
-> 本文整理本机实测稳定运行 macOS Sequoia 15.7.5（OpenCore 1.0.7）所需的完整 BIOS 核心配置，以及 2026-12-26 解决 **COM 串口残留** 与 **USB 3.0 掉 2.0** 的 4 项关键调整。
+> 本文整理本机实测稳定运行 **macOS Sequoia 15.7.5 / 15.8.5（24H350）**（OpenCore 1.0.7）所需的完整 BIOS 核心配置，以及 2026-12-26 解决 **COM 串口残留** 与 **USB 3.0 掉 2.0** 的 4 项关键调整。
 
 ---
 

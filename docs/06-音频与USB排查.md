@@ -3,7 +3,7 @@
 > 这一篇讲**外置 USB 音频**（喇叭不响、麦克风没声）的排查，以及 **USB 3.0 从掉 2.0 到 BIOS 调优跑满 433 MB/s 的全过程（§二）**；
 > 板载 ALC897 的修复过程另见 `05-OpenCore移植与硬件验收.md` §4.1（layout-id=99 + SSDT-HPET，已修好）。
 
-机器：X99 黑苹果，macOS 15.7.5 (24G624)，OpenCore 1.0.7（EFI 已迁入内置盘 800 MB ESP）。
+机器：X99 黑苹果，初测于 macOS 15.7.5 (24G624)，OpenCore 1.0.7（EFI 已迁入内置盘 800 MB ESP）；12-26 完成 BIOS 调优与 14 口 `USBMap.kext` 定型并升级至 **15.8.5 (24H350)**。
 
 ## 一、主问题：USB 喇叭「没有被启动」——已解决
 
@@ -33,7 +33,7 @@ CoreAudio 侧状态全部正常：
 （注：Sequoia 上 HAL 的 `kAudioDevicePropertyDeviceIsRunning` 对 USB 设备一直报 0，
 不能作为判据，以 IORegistry 的 `IOAudioEngineState` 为准。）
 
-## 二、USB 3.0 实测（2026-12-25）：三个「3.0 口」全跑 2.0，未拿到 5 Gb/s
+## 二、USB 3.0 实测（2026-12-25 历史排查：全掉 2.0 → 12-26 已解决跑满 5 Gb/s，见 2.8–2.9）
 
 > 证据原文摘录见 [`data/usb-probe-excerpt-2026-12-25.txt`](../data/usb-probe-excerpt-2026-12-25.txt)。
 

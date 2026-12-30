@@ -11,7 +11,7 @@
 |---|---|
 | 引导 | OpenCore **1.0.7**（`ocvalidate` 无问题） |
 | SMBIOS | `iMacPro1,1`；`PlatformInfo → Generic → ProcessorType = 3841`（`0x0F01`，Xeon W 族，用于处理器名称，见 §4.5） |
-| Kexts | Lilu 1.7.2、WhateverGreen 1.7.0、VirtualSMC（SMCProcessor / SMCSuperIO）、AppleALC 1.9.7、RealtekRTL8111 2.4.3、USBMap、CpuTscSync、RestrictEvents 1.1.6、IOSkywalkFamily 1.2.0、IO80211FamilyLegacy 1.0.0（含 AirPortBrcmNIC）、AMFIPass 1.4.1 |
+| Kexts | Lilu 1.7.2、WhateverGreen 1.7.0、VirtualSMC 1.3.7（含 SMCProcessor / SMCSuperIO）、AppleALC 1.9.7、RealtekRTL8111 2.4.3、USBMap 1.2（14 口）、CpuTscSync 1.1.2、RestrictEvents 1.1.6、IOSkywalkFamily（OCLP 1.2.0 / bundle 1.0）、IO80211FamilyLegacy（OCLP 1.0.0 / bundle 12.0，含 AirPortBrcmNIC 14.0）、AMFIPass 1.4.1 |
 | ACPI | `SSDT-EC.aml`、`SSDT-UNC.aml`、`SSDT-PLUG.aml`、`SSDT-RTC.aml`、`SSDT-DNVMe.aml`（屏蔽 M.2 NVMe）、`SSDT-HPET.aml`（FixHPET，修声卡，见 §4.1）、**`SSDT-USBX.aml`**（USB 电源上限，见 §4.6）、**`SSDT-SBUS-MCHC.aml`**（`SMBS→BUS0` + `MCHC`，见 §4.6）；`ACPI → Patch` 4 条：HPET `_STA→XSTA`、`_CRS→XCRS`、RTC 去 IRQ 8、TMR 去 IRQ 0 |
 | boot-args | `-v keepsyms=1 debug=0x100 npci=0x2000 revpatch=sbvmm,cpuname ipc_control_port_options=0 -amfipassbeta`（保留 `-v` 开机跑码；`cpuname` 用于处理器名称，见 §4.5） |
 | NVRAM | `csr-active-config = 03080000`；`SecureBootModel = Disabled`；`4D1FDA02-38C7-4A6A-9CC6-4BCCA8B30102`：`revcpu = 1`、`revcpuname = Intel Xeon E5-2680 v4`（见 §4.5） |
@@ -92,8 +92,8 @@
 system_profiler SPDisplaysDataType
 # → AMD Radeon RX 570，Metal 支持：Metal 2，VRAM 8 GB
 
-ioreg -r -c AMDEllesmereGraphicsAccelerator -l | head
-# → 能看到加速器节点（本机 10 个实例）
+ioreg -r -c AMDRadeonX4000_AMDEllesmereGraphicsAccelerator -l | head
+# → 能看到加速器节点（或用 ioreg -r -c IOAccelerator 查看）
 
 kmutil showloaded | grep -iE 'WhateverGreen|Lilu|AMDRadeon'
 # → 均正常加载
@@ -111,12 +111,14 @@ kmutil showloaded | grep -iE 'WhateverGreen|Lilu|AMDRadeon'
   - 20 秒计算压测：循环 dispatch 浮点运算，累计并校验结果是否 finite；
   - 4 秒显存压力：两块 512 MB buffer 来回 blit 拷贝；
   - 输出 TFLOPS、GB/s、错误数。
-- [`scripts/run_metal_stress.py`](../scripts/run_metal_stress.py)：拉起 Swift 程序，同时每 0.5 秒用 `ioreg` 抓 GPU 温度/频率/风扇/功耗/占用，最后汇总时间线保存到 `metal_stress_result.txt`。
+- [`scripts/run_metal_stress.py`](../scripts/run_metal_stress.py)：拉起 Swift 程序，同时每 0.5 秒用 `ioreg` 抓 GPU 温度/频率/风扇/功耗/占用，最后汇总时间线默认保存到 `data/metal_stress_result.txt`（可通过 `-o <路径>` 指定其他文件）。
 
-运行：
+运行（需 macOS 已安装 Xcode Command Line Tools 提供 `swift` 工具链）：
 
 ```bash
 python3 scripts/run_metal_stress.py
+# 若不想覆盖仓内基线结果，可用 -o 指定输出路径：
+python3 scripts/run_metal_stress.py -o /tmp/metal_stress_result.txt
 ```
 
 ### 3.3 结果（删除 device-id 注入后复测，2026-12-25）
@@ -139,7 +141,9 @@ python3 scripts/run_metal_stress.py
 
 ---
 
-## 四、硬件巡检（2026-12-25）
+## 四、硬件巡检（初检 2026-12-25，12-26 补齐并升级至 15.8.5）
+
+> 注：下表基于 12-25 macOS 15.7.5 首轮全硬件巡检整理，并已同步 12-26 底层补齐、BIOS 调优、14 口 USBMap 定型及 OTA 升级至 **15.8.5 (24H350)** 后的最终状态；§4.3 / §4.4 跑分保留 12-25 当时实测快照。
 
 方法：`system_profiler SP*`、`ioreg -a -l -w0` 经 Python plistlib 解析、`kmutil showloaded`、`log show --last boot`、`pmset`；音频用 `docs/06` 里的小工具。
 
@@ -154,7 +158,7 @@ python3 scripts/run_metal_stress.py
 | CPU 电源管理 | ✅ XCPM mode=1，`X86PlatformPlugin` 已加载 | IORegistry 与 `kmutil showloaded` |
 | SMC | ✅ VirtualSMC + SMCProcessor + SMCSuperIO（BIOS 实机 `NCT5532D`，驱动识别 `NCT6779D`） | 14 核温度、功耗与主板风扇 RPM 实时可读 |
 | USB 电源 / SMBus | ✅ `SSDT-USBX` + `SSDT-SBUS-MCHC` + `DisableRtcChecksum` | `AppleUSBHostResources`（5100/2100 mA）；`SMBS→BUS0` + `MCHC` 生效，见 §4.6 |
-| USB 映射 | ✅ USBMap 15 端口生效（XHCI 全接管，旧 EHCI 已退场） | `HS01/02/05/07/08` + `SS01` 全部精准命中 |
+| USB 映射 | ✅ **USBMap 14 端口最终定型**（12-25 初检 15 口，12-26 删幽灵口 `SS03/04`、补前置 C 口 `HS10` 后定型 14 口；XHCI 全接管，旧 EHCI 已退场） | `HS01–05/07–10/12` + `SS01/02/05/06` 全部命中，见 §4.6 与 `docs/06` §2.9 |
 | USB 音频 | ✅ USB 喇叭 BT66 / USB 电容麦 | 见 `06-音频与USB排查.md` |
 | 板载声卡 ALC897 | ✅ **已修复** | `layout-id=99` + `SSDT-HPET`；`AppleHDAController@1B` registered/matched，codec `0x10ec0897`，5 个 `AppleHDAEngine`，见 §4.1 |
 | M.2 NVMe | ⛔ **故意屏蔽** | Micron 2200S `1344:5410`，SSDT 伪 class-code 让 `IONVMeFamily` 不绑定 |
@@ -223,7 +227,7 @@ python3 scripts/run_metal_stress.py
 
 E5-2680 v4 是 14 核 28 线程、基频 2.4 GHz、单核睿频 3.3 GHz。在 macOS 下用 Geekbench 6 实测，一开始只有 604 / 3703，明显低于同型号参考值；经三轮定位已恢复到 **957 / 6468**。
 
-**三轮实测对比**（Geekbench 6.7.1，iMacPro1,1，macOS 15.7.5，32 GB DDR4）
+**三轮实测对比**（2026-12-25 跑分快照：Geekbench 6.7.1，iMacPro1,1，macOS 15.7.5，32 GB DDR4；12-26 升级 15.8.5 零回归）
 
 | 项目 | ① HT 关 | ② HT 开，ForceBoost=False | ③ HT 开，ForceBoost=True（最终） | 同型号参考（14C/28T） |
 |---|---|---|---|---|
@@ -271,7 +275,7 @@ GPU 侧同样用 Geekbench 6.7.1 跑了一轮，结果如下（早于当天开�
 
 | 项目 | 结果 |
 |---|---|
-| 平台 / 系统 | macOS 15.7.5 (24G624)，iMacPro1,1，32 GB DDR4 |
+| 平台 / 系统 | 2026-12-25 跑分快照：macOS 15.7.5 (24G624)，iMacPro1,1，32 GB DDR4（12-26 升级 15.8.5 零回归） |
 | 计算 API | OpenCL（macOS 上 Geekbench 6 Compute 默认走 OpenCL，**不是 Metal**） |
 | 设备 | **AMD Radeon RX 570**，32 CU，最高频率 1284 MHz，显存 8 GB |
 

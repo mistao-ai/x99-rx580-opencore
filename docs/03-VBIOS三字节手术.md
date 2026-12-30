@@ -35,7 +35,7 @@
 补充说明：
 
 - **PCIR 头在 `0x258`**，Device ID 字段位于 `0x25E`（小端 `DF 6F`），所以真正改的是 `0x25F`；
-- 这份 ROM 只有**一个** legacy 镜像（镜像长度 `0xEE00`，标志 `0x80`，**没有 UEFI GOP 段**），所以只有一处 PCIR；脚本用镜像链遍历所有 PCIR，兼顾多镜像 ROM；
+- 这份 ROM 只有**一个** legacy 镜像（镜像长度 `0xEE00`，Code Type `0x00`，标志 `0x80`，**没有 UEFI GOP 段**），所以只有一处 PCIR；脚本用镜像链遍历所有 PCIR，支持「Legacy（`0x00`）+ 可选 UEFI/GOP（`0x03`）」双镜像 ROM（按 PCI Firmware Spec / EDK II 规范，UEFI/GOP 镜像不使用 8 位累加校验和，脚本只更新其 PCIR Device ID、绝不覆写其 `+0x21` 字节；若遇到非 `0x03` 的第二镜像则直接 `ABORT`）；
 - **校验和是算出来的，不是背出来的**：  
   strap 字节 `FD→7D` 使总和 −`0x80`，Device ID 高位 `6F→67` 使总和 −`0x08`，合计 −`0x88`；  
   因此校验字节 `43→CB`（+`0x88`），整个 legacy 镜像的 8 位检查和重新为 0。
@@ -45,12 +45,12 @@
 
 `scripts/vbios_patch.py` 的流程：
 
-1. 读取传入的 dump，绝不修改原文件；
-2. 按 option ROM 镜像链（`55 AA` + 镜像大小 + 最后镜像标志）遍历每个镜像，找到 PCIR 头；
+1. 读取传入的 dump，绝不修改原文件；校验文件大小、签章、原始 strap（`F0 FD E6 0F`）及**输入 legacy 校验和必须为 0**（校验和损坏则直接 `ABORT`，拒绝在疑似损坏的 dump 上继续修改）；
+2. 按 option ROM 镜像链（`55 AA` + 镜像大小 + 最后镜像标志）遍历每个镜像，检查 `Code Type`（首镜像必须为 Legacy `0x00`，附加镜像仅放行带 `0x00000EF1` 签名的 UEFI/GOP `0x03`，其他类型一律 `ABORT`），找到 PCIR 头；
 3. 校验每个 PCIR 的 Vendor=`1002`、Device=`6FDF`，把 Device 改成 `67DF`；
-4. 校验 `0xD5` 处的 strap 字节是 `FD`，改成 `7D`；
-5. 只对 legacy 镜像重算 `0x21` 校验字节；
-6. 输出新文件并打印改动清单。
+4. 将 `0xD5` 处的 strap 字节从 `FD` 改成 `7D`；
+5. 仅对首镜像（Legacy `0x00`）重算 `0x21` 校验字节使其 8 位和归零（不触碰 UEFI/GOP 镜像的 `+0x21`）；
+6. 审计改动字节数无误后输出新文件并打印改动清单与 SHA-256。
 
 我们这张卡的真实改动结果（改完恰好只差 3 个字节）：
 
@@ -61,7 +61,7 @@ $ cmp -l vbios-6FDF-STOCK.rom vbios-67DF.rom
       608  157  147      # 0x25F: 0x6F -> 0x67
 ```
 
-- 原始 dump：524,288 字节，SHA-256 `756e645c47ac2c19ad1a7bf039ad0b7f5efae33e2294ed17c5d95869573ef094`
+- 原始 dump：524,288 字节，SHA-256 `756e645c47ac2c19ad1a7bf039ad0b7f5eafe33e2294ed17c5d95869573ef094`
 - 补丁 ROM：524,288 字节，SHA-256 `8800764358ada7a58525764a36611ba17c39ebd052394d28ee833417391b239c`
 - 两次独立 dump（`vbios-dump-1.rom` / `vbios-dump-2.rom`）逐字节一致，确认读到的不是随机噪声。
 
@@ -72,12 +72,12 @@ $ cmp -l vbios-6FDF-STOCK.rom vbios-67DF.rom
 ### 3.1 准备
 
 - 工具：`amdvbflash.exe` 3.15（Windows 版）。**先运行 `AMDVBFlashDriverInstaller.exe` 安装刷写驱动**，否则会报读不到卡。
-- 脚本与说明：[`archive/windows-flash/`](../archive/windows-flash/) 里的 `Flash-VBIOS.cmd`、`Restore-STOCK-VBIOS.cmd`、`README-FLASH.txt`。
-- 两份 ROM：`vbios-6FDF-STOCK-BACKUP.rom`（原版）与 `vbios-67DF-FLASH.rom`（补丁版）。
+- 脚本与说明：[`archive/windows-flash/`](../archive/windows-flash/) 里的 `Flash-VBIOS.cmd`、`Restore-STOCK-VBIOS.cmd`、`README-FLASH.txt`。（注：脚本顶部的路径与 SHA-256 默认为作者本卡实录值，复现其他卡时须修改 `T315`、`EXPECT`、`EXPECT_STOCK` 等变量或改用文末通用命令。）
+- 两份 ROM（需自行 dump 与生成，仓库不含）：`vbios-6FDF-STOCK-BACKUP.rom`（原版）与 `vbios-67DF-FLASH.rom`（补丁版）。
 
-### 3.2 流程（脚本已把安全措施写死）
+### 3.2 流程（脚本内置安全校验）
 
-1. 校验补丁 ROM 的 SHA-256 是否等于 `88007643…B239C`，不一致直接退出；
+1. 校验补丁 ROM 的 SHA-256 是否等于 `EXPECT`（作者本卡为 `88007643…B239C`），不一致直接退出；`Restore-STOCK-VBIOS.cmd` 在写回前同样会校验 `EXPECT_STOCK`；
 2. `amdvbflash -i` 列出适配器，确认 adapter 0 是目标卡；
 3. 先读一遍卡内现状（`-s 0 preflash-check.rom`），与 STOCK 备份 `fc /b` 逐字节比对，**不一致就停**；
 4. 人工确认：输入 `FLASH` 才开始写；
@@ -115,12 +115,18 @@ EFI 的 `DeviceProperties → Add` 里原先有：
 PciRoot(0x0)/Pci(0x3,0x0)/Pci(0x0,0x0) → device-id = df670000
 ```
 
-这段是伪装用的，现在应该删掉，让系统凭真实 VBIOS 认卡。可用 [`scripts/remove_deviceid_inject.py`](../scripts/remove_deviceid_inject.py)，或手工编辑 `config.plist`；改完用 `ocvalidate` 跑一遍。
+这段是伪装用的，现在应该删掉，让系统凭真实 VBIOS 认卡。挂载内置盘 ESP（或应急 U 盘 EFI）后，可用 [`scripts/remove_deviceid_inject.py`](../scripts/remove_deviceid_inject.py)（支持 `--dry-run`，修改前自动生成 `.bak` 备份）：
+
+```bash
+python3 scripts/remove_deviceid_inject.py /Volumes/ESP/EFI/OC/config.plist
+```
+
+或手工编辑 `config.plist`；改完用对应版本的 `ocvalidate` 跑一遍。
 
 删注入并重启后复测：
 
 - Metal 设备仍是 **AMD Radeon RX 570**，最大工作集 8192 MB；
-- `ioreg -r -c AMDEllesmereGraphicsAccelerator` 仍能看到加速器实例；
+- `ioreg -r -c AMDRadeonX4000_AMDEllesmereGraphicsAccelerator`（或 `ioreg -r -c IOAccelerator`）仍能看到加速器实例；
 - 压测仍然全过（见下）。
 
 说明驱动不再依赖任何伪装。
@@ -152,7 +158,7 @@ FINAL_RESULT_ALL_FINITE: true
 ## 五、风险与回滚
 
 - **变砖风险**：刷错 ROM、刷写中断电、偏移不匹配都可能导致不亮机，需要 SPI 编程器（CH341A 等）+ 夹子救砖。本卡 Flash 为 M25P40/c（512 KB）。
-- **回滚**：Windows 下 `Restore-STOCK-VBIOS.cmd` 能把原版 6FDF 写回并校验；原版 ROM 已在 U 盘、工作盘、本仓库 `archive/roms/` 多处备份。
+- **回滚与前置红线**：**公开仓库不包含任何 VBIOS ROM 二进制**（作者的原版 ROM 仅保存在个人 U 盘、工作盘及已被 `.gitignore` 排除的本机 `archive/roms/` 目录）。**没有拿到你自己显卡的双份一致 stock dump 并留存 SHA-256 前，切勿开始刷写。** 回滚时，在 Windows 下确认 `Restore-STOCK-VBIOS.cmd` 里的 `EXPECT_STOCK` 为你自己的原厂 ROM 哈希后运行，即可校验并写回原版 6FDF。
 - **备份三份原则**：卡读出的 stock dump、修改前的配置备份、刷完的回读文件，各自留 SHA-256。
 
 ---

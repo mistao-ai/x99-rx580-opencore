@@ -12,7 +12,7 @@
 |---|---|
 | 无线网卡 | Broadcom **BCM4360**（PCI `14e4:43a0`，子系统 `106b:0117`，属于 BCM94360CD 一类白苹果卡） |
 | 蓝牙 | Broadcom BCM20702，走 USB（`05AC:828F`），正常 |
-| 系统 | macOS 15.7.5 Sequoia，内核 24.x |
+| 系统 | 初测于 macOS 15.7.5 Sequoia（内核 24.x）；2026-12-26 OTA 升级至 **15.8.5 (24H350)** 后重打 OCLP 2.5.1 根补丁零回归 |
 | 现象 | `system_profiler SPAirPortDataType` 无 Wi-Fi 硬件；`ifconfig` 看不到无线接口 |
 
 原因很明确：Sequoia 的 `IO80211Family` 体系里已经不再包含 `AirPortBrcmNIC`（老 BCM4360/BCM94360 系列用的驱动）。只剩新的 `IO80211Family` / `IOSkywalkFamily` 架构，而它们不认识这张卡。
@@ -37,8 +37,8 @@
 
 | Bundle | 版本 | 作用 |
 |---|---|---|
-| `IOSkywalkFamily.kext` | 1.2.0 | Sequoia 新网络驱动栈的前置 |
-| `IO80211FamilyLegacy.kext` | 1.0.0 | 带有 `PlugIns/AirPortBrcmNIC.kext` 的旧 Wi-Fi 驱动家族 |
+| `IOSkywalkFamily.kext` | OCLP 1.2.0（`Info.plist` 1.0） | Sequoia 新网络驱动栈的前置 |
+| `IO80211FamilyLegacy.kext` | OCLP 1.0.0（`Info.plist` 12.0 / `1200.12.2b1`） | 带有 `PlugIns/AirPortBrcmNIC.kext`（14.0）的旧 Wi-Fi 驱动家族 |
 | `AMFIPass.kext` | 1.4.1 | 配合 `-amfipassbeta` 让部分需要 AMFI 豁免的驱动在部分禁用 SIP 下加载 |
 
 ### 3.2 `Kernel → Add`
