@@ -227,6 +227,22 @@ python3 scripts/run_metal_stress.py -o /tmp/metal_stress_result.txt
   - 实测 2 GiB 无缓存随机不可压缩顺序读写：**写 `3,205.2 MB/s` / 读 `2,175.8 MB/s`**（相比旧 SATA 固态提升 4～6 倍），`TRIM Support: Yes`，`S.M.A.R.T. Verified`，零内核恐慌；旧 Fanxiang S100PRO 1 TB SATA SSD 转为 `/Volumes/SATA-1TB` 数据盘。
 - **已知不兼容 / 易踩坑的 M.2 NVMe 型号提醒**：`Micron 2200S / 2210`、`Samsung PM981 / PM981a / PM991`（OEM 版）、`SK Hynix PC601 / PC611 / BC501`、`Intel 600p / 660p` 等在 macOS 下极易出现内核 panic 或掉盘；如 M.2 位装有上述型号且不想拆盘，可将 `SSDT-DNVMe.aml` 改回 `Enabled = True` 屏蔽。
 
+#### 4.2.1 换盘迁移实测避坑：「迁移助理」不可用 → 改用 `asr` 1:1 克隆
+
+1. **「迁移助理（Migration Assistant）」死循环不可用**：
+   - 新 M.2 盘装完干净 macOS 15.8.5 后，尝试用系统自带「迁移助理」从带 OCLP 根补丁（`Sealed: Broken`）的旧 SATA 盘迁入 130 GB 数据，无论是否勾选网络与设置，**两次均失败**；
+   - 失败后每次开机都会卡在 `Migration BaseSystem Shove` 并触发 `shutdown_stall`，反复弹出 **「迁移已完成，30 秒后重启」死循环**（核查目标盘发现 `Applications` 仅 8 KB，旧盘数据根本未迁入）。
+   - 同时切勿用第三方工具的「标准数据备份」强行覆盖另一套独立安装系统的 Data 卷（会导致 `Preboot`、认证数据库与残留迁移状态错乱无法启动）。
+2. **实测跑通的正确迁移路线（约 10 分钟，零丢数据）**：
+   - **① 在旧盘临时撤回 OCLP 补丁**：打开 OCLP → `Post-Install Root Patch` → **`Revert Root Patches`** → 重启回旧盘，让源盘 APFS 系统快照恢复完整封签（`Sealed: Yes`；期间博通 Wi-Fi 暂失效，有线 `en0` 正常）。
+   - **② 用苹果原生 `asr` 引擎 1:1 整盘克隆**（底层等同 CCC 7「传统可启动副本 / Legacy Bootable Copy」，**不会动目标盘独立的 `EFI` 分区**）：
+     ```bash
+     sudo diskutil unmountDisk /dev/diskX
+     sudo asr restore --source / --target /dev/diskX --erase --noprompt --noverify
+     ```
+     实测 SATA → WD Blue SN570 吞吐约 **311 MB/s**，130 GB 约 7–10 分钟完整复制 `System / Data / Preboot / Recovery` 全卷组。
+   - **③ 克隆后重打 OCLP 补丁的「首启 `Return Code: 66`」坑**：`asr` 克隆后**第一次**从新盘开机时，macOS 后台尚未把 `Update` 卷挂载到 `/System/Volumes/Update`（缺 `mnt1` 挂载点），此时直接跑 OCLP Root Patch 会报 `Return Code: 66 (invalid file system)`。**只需再重启一次新盘**，等系统自动挂载 `Update` 卷后，再执行 OCLP **`Post-Install Root Patch → Start Root Patching`**（**切勿点 `Build and Install OpenCore`**）并重启即可一次恢复博通 Wi-Fi。
+
 ### 4.3 CPU 性能：超线程与睿频（12-25 实测，已解决）
 
 E5-2680 v4 是 14 核 28 线程、基频 2.4 GHz、单核睿频 3.3 GHz。在 macOS 下用 Geekbench 6 实测，一开始只有 604 / 3703，明显低于同型号参考值；经三轮定位已恢复到 **957 / 6468**。

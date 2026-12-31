@@ -51,6 +51,7 @@
 
 4. **按自己硬件微调的可选项**
    - **无线网卡（BCM4360 / OCLP）**：本 EFI 预置了 Sequoia 下的 OCLP Modern Wireless 驱动（`IOSkywalkFamily`、`IO80211FamilyLegacy`、`AMFIPass`、`Kernel → Block`、`csr-active-config = 03080000`、`SecureBootModel = Disabled`）。如果你用同款 BCM4360，装完系统或小版本更新后需运行 **OpenCore Legacy Patcher 2.5.1 → Post-Install Root Patch** 恢复 Wi-Fi；如果你没有这张无线网卡，可按需删掉上述无线 Kext、屏蔽规则及 `DeviceProperties` 里的 `PciRoot(0x0)/Pci(0x1C,0x4)/Pci(0x0,0x0)` 项。
+   - **换盘整机迁移提醒（Sequoia + OCLP）**：从已打 OCLP 根补丁的旧 Sequoia 盘换新盘时，macOS 自带 **「迁移助理（Migration Assistant）」不可用**（会卡在 `Migration BaseSystem Shove` 反复弹出「迁移已完成，30 秒后重启」死循环）。正确做法是先在旧盘执行 OCLP `Revert Root Patches` 恢复封签，再用苹果原生 `asr restore`（或 CCC 7 传统可启动副本）1:1 整盘克隆；克隆进新盘后若首次运行 OCLP 报 `Return Code: 66`（`/System/Volumes/Update` 未挂载），**再重启一次新盘**即可正常重打 Root Patch，完整步骤见 [`docs/05-OpenCore移植与硬件验收.md`](../docs/05-OpenCore移植与硬件验收.md) §4.2.1。
    - **更换其它 CPU**：若不是 E5-2680 v4，请修改 `NVRAM → Add → 4D1FDA02-38C7-4A6A-9CC6-4BCCA8B30102 → revcpuname` 为实际型号（或删去 `revcpu`/`revcpuname`）；如果更看重待机低功耗，可将 `Kernel → Quirks → AppleXcpmForceBoost` 从 `True` 改为 `False`。
    - **外观与引导菜单**：默认保留 `-v keepsyms=1 debug=0x100`（方便排障）与 `Misc → Boot → Timeout = 0`（停在选单等待回车）；稳定后可删掉跑码参数并把 `Timeout` 改为 `5`。
 

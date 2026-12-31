@@ -89,7 +89,7 @@
 | 2026-12-25 | EFI 迁入内置盘 800 MB ESP；全硬件巡检；排查 USB 音频与麦克风；**声卡 ALC897 修复**（layout 99 + SSDT-HPET）；实测 USB 3.0（全口掉 EHCI 2.0，曾误判梵想 F302 为 2.0 主控） |
 | 2026-12-26 | `disk0` 合并为整盘 1 TB APFS；深度体检补齐 SATA SSD TRIM、`SSDT-USBX`、`SSDT-SBUS-MCHC`、`DisableRtcChecksum`、Wi-Fi `built-in`、清理 ESP 日志；进 BIOS 关 COM 串口 & EMS，改 `xHCI Mode=Enabled` + `EHCI Hand-off=Enabled`，**4 个物理 USB 3.0 口全跑 5 Gb/s（致态 433 MB/s）**、**给梵想 F302 平反（108.2 MB/s）**，定型 14 口 `USBMap.kext`；随后 OTA 升级至 **macOS Sequoia 15.8.5（24H350）**并重打 OCLP 2.5.1 根补丁，全项零回归 |
 | 2026-12-27 | DP + HDMI **双屏异刷 30-Bit** 原生点亮 |
-| 2026-12-31 | 拆下不兼容的 Micron 2200S，换装 **WD Blue SN570 1 TB M.2 NVMe** 并完成全系统迁移：关闭 `SSDT-DNVMe.aml`（保留备用）、加入 **`NVMeFix.kext 1.1.3`**，PCIe 3.0 x4 实测无缓存 **写 `3205 MB/s` / 读 `2176 MB/s`**，旧 SATA 盘转作数据盘，全系统体检零 panic |
+| 2026-12-31 | 拆下不兼容的 Micron 2200S，换装 **WD Blue SN570 1 TB M.2 NVMe** 并完成全系统迁移（绕过 Sequoia + OCLP 迁移助理 30 秒重启死循环，改用「撤回 OCLP → `asr` 1:1 整盘克隆 → 二次重启重打 OCLP」）：关闭 `SSDT-DNVMe.aml`（保留备用）、加入 **`NVMeFix.kext 1.1.3`**，PCIe 3.0 x4 实测无缓存 **写 `3205 MB/s` / 读 `2176 MB/s`**，旧 SATA 盘转作数据盘，全系统体检零 panic |
 
 详细叙事见 [`docs/01-时间线.md`](docs/01-时间线.md)，8 月完整排查报告原文见 [`archive/reports/显卡锁频排查报告-2026-08-29.md`](archive/reports/显卡锁频排查报告-2026-08-29.md)。
 
@@ -111,7 +111,7 @@
 │   ├── 04-WiFi-OCLP修复.md              ← BCM4360 在 Sequoia 的复活
 │   ├── 05-OpenCore移植与硬件验收.md       ← ESP 迁移、巡检、压测、CPU 跑分（§4.3）、处理器名称（§4.5）
 │   ├── 06-音频与USB排查.md               ← USB 喇叭 / 麦克风排障；USB 3.0 实测与 BIOS 结案（§二）
-│   ├── 07-踩坑清单.md                   ← 28 条血泪教训
+│   ├── 07-踩坑清单.md                   ← 29 条血泪教训
 │   └── 08-BIOS配置与调优记录.md           ← 华南 X99-4MF PLUS（AMI 2.18.1263）BIOS 实调记录与验收
 ├── scripts/
 │   ├── vbios_patch.py                 ← 核心：三字节补丁脚本（改你自己卡的 dump）
