@@ -23,12 +23,12 @@
 
 ---
 
-## 最终验收（2026-12-25～26，删除所有 device-id 注入并完成全项补齐复测）
+## 最终验收（2026-12-25～31，删除所有 device-id 注入并完成全项补齐与 M.2 NVMe 迁移复测）
 
 | 项目 | 状态 | 证据 |
 |---|---|---|
-| macOS | Sequoia **15.8.5 (24H350)**，从**内置盘 ESP** 启动（15.7.5 OTA 升级后用 OCLP 2.5.1 补回 Wi-Fi，全项零回归） | `boot-device-path` 指向内置盘；拔掉 U 盘正常引导 |
-| 显卡 | 原生 **AMD Radeon RX 570**，8 GB，Metal 2，H.264/HEVC 硬解硬编 | `MTLCreateSystemDefaultDevice()` 非空，`AMDEllesmereGraphicsAccelerator` 10 个实例，VideoToolbox 硬解/硬编均开启 |
+| macOS | Sequoia **15.8.5 (24H350)**，从 **M.2 NVMe 内置盘 ESP** 启动（15.7.5 OTA 升级后用 OCLP 2.5.1 补回 Wi-Fi，全项零回归） | `boot-device-path` 指向 `WD Blue SN570`；拔掉 U 盘正常引导 |
+| 显卡 | 原生 **AMD Radeon RX 570**，8 GB，Metal 2，H.264/HEVC 硬解硬编，DP + HDMI **双屏异刷 30-Bit** 正常 | `MTLCreateSystemDefaultDevice()` 非空，`AMDEllesmereGraphicsAccelerator` 正常激活，VideoToolbox 硬解/硬编均开启 |
 | Metal 计算 | 20 s / 495 次 dispatch / **3.401 TFLOPS** / **0 错误** | `data/metal_stress_result.txt` |
 | 显存带宽 | 4 s / 605 次拷贝 / **162.2 GB/s** / 校验无错误 | 同上 |
 | 烤机温度 | 26 → 峰值 51 → 回落到 40 °C，核心稳定 1284 MHz，风扇 1560 → 1752 RPM | 同上 |
@@ -37,14 +37,14 @@
 | 有线 | Realtek RTL8111，千兆，正常（`en0` 主网卡 `built-in`） | `RealtekRTL8111 2.4.3`；`en0` `IOBuiltin=Yes` |
 | 电源管理 | XCPM mode=1，`X86PlatformPlugin` 已加载；`USBX` 电源上限生效；板载 COM 串口与 EMS 已在 BIOS 关闭 | `kmutil showloaded`、`AppleUSBHostResources`（5100 / 2100 mA）；`serial0`/`UAR1`/`SPCR` 已消失 |
 | SMBus / RTC | `SSDT-SBUS-MCHC`（`SMBS→BUS0` + `MCHC`）已加载；`DisableRtcChecksum=True` | `IOACPIPlane` 均 `_STA=15`，`AppleSMBusPCI/Controller` 已加载；见 `docs/05` §4.6 |
-| 存储 / TRIM | 1 TB SATA SSD 整盘 APFS + 800 MB ESP；**TRIM 已开启** | `ThirdPartyDrives=True`；`TRIM Support: Yes`，首启释放约 856 GiB 空闲块 |
+| 存储 / TRIM | **WD Blue SN570 1 TB M.2 NVMe 主系统盘**（PCIe 3.0 x4 `8.0 GT/s`，`NVMeFix 1.1.3`，2 GiB 无缓存实测 **写 `3205 MB/s` / 读 `2176 MB/s`**）+ Fanxiang S100PRO 1 TB SATA 数据盘；**双盘 TRIM 开启** | `IONVMeFamily 2.1.0` + `NVMeFix 1.1.3` + `ThirdPartyDrives=True`；`TRIM Support: Yes`，`0` 内核恐慌 |
 | 传感器 | VirtualSMC + SMCProcessor + SMCSuperIO（BIOS 实机为 `NCT5532D`，驱动识别 `NCT6779D`） | 14 核温度、封装功耗、主板风扇 RPM 实时可读 |
 | CPU 性能 | Geekbench 6 单核 **957** / 多核 **6468**（28 线程；开启 `AppleXcpmForceBoost=True` 后睿频兑现，较 661 / 4333 提升 +45% / +49%，回到同型号参考区间 930–1150 / 6700–8000 附近） | [`/v6/cpu/19637592`](https://browser.geekbench.com/v6/cpu/19637592)；三轮对比见 `docs/05` §4.3 |
 | GPU 性能 | Geekbench 6 Compute (**OpenCL**) **33769**；识别为 AMD Radeon RX 570，32 CU，最高频率 1284 MHz，8 GB，成绩正常 | [`/v6/compute/7027032`](https://browser.geekbench.com/v6/compute/7027032)；分析见 `docs/05` §4.4 |
 | 音视频 | HDMI 音频正常；USB 喇叭 / USB 电容麦正常 | `docs/06-音频与USB排查.md` |
 | 声卡 | 板载 ALC897 **已修复**：`layout-id=99` + `SSDT-HPET`，Built-in Speaker / Headphone / Line In / Mic 全部枚举 | `SPAudioDataType`；`AppleHDA` 600.2 已加载；过程见 `docs/05` §4.1 |
 | USB 3.0 | ✅ **已修复（4 个物理 3.0 口全跑 5 Gb/s）**：BIOS 改 `xHCI Mode=Enabled` + `EHCI Hand-off=Enabled`，定型 **14 口 `USBMap.kext`**（删幽灵口 `SS03/04`，补前置 C 口 2.0 `HS10`）；致态 PSSD **433 MB/s** UASP、梵想 F302 **108.2 MB/s**（正式平反）、金士顿 DT 3.0 **87.9 MB/s** | `SS01/02/05/06` 均 5 Gb/s、`IOUSBMassStorageUASDriver`；见 `docs/06` §2.8–2.9、`docs/08` |
-| 屏蔽项 | M.2 NVMe Micron 2200S **故意屏蔽**（macOS 不兼容会 panic） | `SSDT-DNVMe.aml` |
+| M.2 兼容性 | ✅ **当前不屏蔽 M.2**（已换装兼容盘 WD Blue SN570，`SSDT-DNVMe.aml` 保留备用但默认 `Enabled=False`）；不兼容盘避坑名单（Micron 2200S / PM981 等）见 [`EFI/README.md`](EFI/README.md) | `docs/05` §4.2、`EFI/README.md` |
 
 ---
 
@@ -58,7 +58,7 @@
 | 显卡 | 白牌 RX 580 2048SP 8 GB（Polaris 20 XL，2048 SP，三星 K4G80325FB ×8，Device ID `1002:6FDF`，SSID `1002:0B31`，3×DP + 1×HDMI，涡轮单风扇，原生 6+2 pin，SPI Flash M25P40/c 512 KB，背板标明 PC PARTNER LIMITED） |
 | 无线 | Broadcom BCM4360（`14e4:43a0` / 子系统 `106b:0117`）+ 蓝牙 BCM20702（`05AC:828F`） |
 | 有线 | Realtek RTL8111 |
-| 存储 | Fanxiang S100PRO 1 TB SATA SSD（已合并为整盘 macOS APFS + 800 MB ESP，TRIM 已开启） + 西数 500 GB HDD（NTFS 只读挂载）；M.2 位是一块被故意屏蔽的 Micron 2200S NVMe |
+| 存储 | **WD Blue SN570 1 TB M.2 NVMe**（主系统盘，PCIe 3.0 x4，TRIM + `NVMeFix 1.1.3`） + Fanxiang S100PRO 1 TB SATA SSD（APFS 数据盘，TRIM 开启） + 西数 500 GB HDD（NTFS 只读挂载）；*注：原 M.2 位不兼容 macOS 的 Micron 2200S 已拆换* |
 | 引导 | OpenCore 1.0.7，SMBIOS `iMacPro1,1`，OpenCore Legacy Patcher 2.5.1 |
 | 系统 | macOS Sequoia 15.8.5 (24H350) |
 
@@ -88,6 +88,8 @@
 | 2026-12-24 | 装 Sequoia 黑苹果：OCLP 修 Wi-Fi、VBIOS 三字节改 67DF、删注入、Metal 压测通过 |
 | 2026-12-25 | EFI 迁入内置盘 800 MB ESP；全硬件巡检；排查 USB 音频与麦克风；**声卡 ALC897 修复**（layout 99 + SSDT-HPET）；实测 USB 3.0（全口掉 EHCI 2.0，曾误判梵想 F302 为 2.0 主控） |
 | 2026-12-26 | `disk0` 合并为整盘 1 TB APFS；深度体检补齐 SATA SSD TRIM、`SSDT-USBX`、`SSDT-SBUS-MCHC`、`DisableRtcChecksum`、Wi-Fi `built-in`、清理 ESP 日志；进 BIOS 关 COM 串口 & EMS，改 `xHCI Mode=Enabled` + `EHCI Hand-off=Enabled`，**4 个物理 USB 3.0 口全跑 5 Gb/s（致态 433 MB/s）**、**给梵想 F302 平反（108.2 MB/s）**，定型 14 口 `USBMap.kext`；随后 OTA 升级至 **macOS Sequoia 15.8.5（24H350）**并重打 OCLP 2.5.1 根补丁，全项零回归 |
+| 2026-12-27 | DP + HDMI **双屏异刷 30-Bit** 原生点亮 |
+| 2026-12-31 | 拆下不兼容的 Micron 2200S，换装 **WD Blue SN570 1 TB M.2 NVMe** 并完成全系统迁移：关闭 `SSDT-DNVMe.aml`（保留备用）、加入 **`NVMeFix.kext 1.1.3`**，PCIe 3.0 x4 实测无缓存 **写 `3205 MB/s` / 读 `2176 MB/s`**，旧 SATA 盘转作数据盘，全系统体检零 panic |
 
 详细叙事见 [`docs/01-时间线.md`](docs/01-时间线.md)，8 月完整排查报告原文见 [`archive/reports/显卡锁频排查报告-2026-08-29.md`](archive/reports/显卡锁频排查报告-2026-08-29.md)。
 
@@ -130,7 +132,7 @@
 │   └── roms/                           ← 你的两份 ROM 本地存档（默认 .gitignore，不随仓库发布）
 ```
 
-> ⚠️ **仓库不含 VBIOS ROM 二进制，但已提供脱敏版 `EFI/` 目录。** 显卡 ROM 属于厂商固件且因卡而异，仓库只提供补丁脚本与哈希；`EFI/OC/config.plist` 已移除本机真实 SMBIOS 序列号、MLB、UUID 与网卡 MAC，**直接套用前请务必先阅读 [`EFI/README.md`](EFI/README.md)**（用 `GenSMBIOS` 重新生成三码，换主板/BIOS/CPU 时需重做 DSDT 相关补丁与 `USBMap.kext`，若用兼容 M.2 固态请禁用 `SSDT-DNVMe.aml`）。`archive/roms/` 与 `video/` 仅作本机存档，已被 `.gitignore` 排除，**请勿提交到公开仓库**。
+> ⚠️ **仓库不含 VBIOS ROM 二进制，但已提供脱敏版 `EFI/` 目录。** 显卡 ROM 属于厂商固件且因卡而异，仓库只提供补丁脚本与哈希；`EFI/OC/config.plist` 已移除本机真实 SMBIOS 序列号、MLB、UUID 与网卡 MAC，**直接套用前请务必先阅读 [`EFI/README.md`](EFI/README.md)**（用 `GenSMBIOS` 重新生成三码，换主板/BIOS/CPU 时需重做 DSDT 相关补丁与 `USBMap.kext`；当前默认不屏蔽 M.2，若插有 Micron 2200S / PM981 等不兼容 M.2 固态请重新启用 `SSDT-DNVMe.aml`）。`archive/roms/` 与 `video/` 仅作本机存档，已被 `.gitignore` 排除，**请勿提交到公开仓库**。
 >
 > ℹ️ **关于 Git 历史脱敏说明**：当前 `HEAD` 所有文件均已脱敏（且本机真实 SMBIOS 序列号 / UUID / MAC 从未提交过）；但早期历史提交（`a998292` 之前）保留了脱敏前的两块普通 U 盘出厂序列号，仓库未对历史做 `force-push` 重写。
 

@@ -12,7 +12,7 @@
 | 引导 | OpenCore **1.0.7**（`ocvalidate` 无问题） |
 | SMBIOS | `iMacPro1,1`；`PlatformInfo → Generic → ProcessorType = 3841`（`0x0F01`，Xeon W 族，用于处理器名称，见 §4.5） |
 | Kexts | Lilu 1.7.2、WhateverGreen 1.7.0、VirtualSMC 1.3.7（含 SMCProcessor / SMCSuperIO）、AppleALC 1.9.7、RealtekRTL8111 2.4.3、USBMap 1.2（14 口）、CpuTscSync 1.1.2、RestrictEvents 1.1.6、IOSkywalkFamily（OCLP 1.2.0 / bundle 1.0）、IO80211FamilyLegacy（OCLP 1.0.0 / bundle 12.0，含 AirPortBrcmNIC 14.0）、AMFIPass 1.4.1 |
-| ACPI | `SSDT-EC.aml`、`SSDT-UNC.aml`、`SSDT-PLUG.aml`、`SSDT-RTC.aml`、`SSDT-DNVMe.aml`（屏蔽 M.2 NVMe）、`SSDT-HPET.aml`（FixHPET，修声卡，见 §4.1）、**`SSDT-USBX.aml`**（USB 电源上限，见 §4.6）、**`SSDT-SBUS-MCHC.aml`**（`SMBS→BUS0` + `MCHC`，见 §4.6）；`ACPI → Patch` 4 条：HPET `_STA→XSTA`、`_CRS→XCRS`、RTC 去 IRQ 8、TMR 去 IRQ 0 |
+| ACPI | `SSDT-EC.aml`、`SSDT-UNC.aml`、`SSDT-PLUG.aml`、`SSDT-RTC.aml`、`SSDT-DNVMe.aml`（原用于屏蔽 Micron 2200S，**12-31 换 WD SN570 后已改为 `Enabled=False` 备用**）、`SSDT-HPET.aml`（FixHPET，修声卡，见 §4.1）、**`SSDT-USBX.aml`**（USB 电源上限，见 §4.6）、**`SSDT-SBUS-MCHC.aml`**（`SMBS→BUS0` + `MCHC`，见 §4.6）；`ACPI → Patch` 4 条：HPET `_STA→XSTA`、`_CRS→XCRS`、RTC 去 IRQ 8、TMR 去 IRQ 0 |
 | boot-args | `-v keepsyms=1 debug=0x100 npci=0x2000 revpatch=sbvmm,cpuname ipc_control_port_options=0 -amfipassbeta`（保留 `-v` 开机跑码；`cpuname` 用于处理器名称，见 §4.5） |
 | NVRAM | `csr-active-config = 03080000`；`SecureBootModel = Disabled`；`4D1FDA02-38C7-4A6A-9CC6-4BCCA8B30102`：`revcpu = 1`、`revcpuname = Intel Xeon E5-2680 v4`（见 §4.5） |
 | DeviceProperties | 声卡 `PciRoot(0x0)/Pci(0x1B,0x0)` → `layout-id=63000000`（99，华南金牌 QD4 布局）；有线 `PciRoot(0x0)/Pci(0x1C,0x5)/Pci(0x0,0x0)` → `built-in=01`；无线 `PciRoot(0x0)/Pci(0x1C,0x4)/Pci(0x0,0x0)` → `built-in=01`（12-26 补齐）；**已删除显卡的 `device-id=df670000` 注入** |
@@ -217,11 +217,15 @@ python3 scripts/run_metal_stress.py -o /tmp/metal_stress_result.txt
 > 附注：ioreg 里 HDEF 的 `layout-id` 属性仍显示 `7`，那是 AppleALC 报给 AppleHDA 的占位值；它真正用来加载布局的是
 > `alc-layout-id=0x63`（99）。判断布局有没有生效，看引擎是否建立（这里 5 个引擎全部出现）。
 
-### 4.2 为什么要「屏蔽」NVMe
+### 4.2 原先为什么要「屏蔽」NVMe（以及 12-31 换盘后的现状）
 
-- 插在 M.2 位的是一块 **Micron 2200S**（`1344:5410`，PCIe Gen3 x4）；这型号在 macOS 黑苹果社区属于不兼容黑名单（`IONVMeFamily` 一绑定就可能内核 panic）；
-- `OC/ACPI/SSDT-DNVMe.aml` 对 `_SB.PCI0.BR1B.H000` 注入 `_DSM`，把 `class-code` 伪造成 `ff080100`，`IONVMeFamily` 看到不认识的类就不绑定；
-- 这是**有意为之，不能删**。系统盘是 SATA 的 Fanxiang SSD，不依赖这块 NVMe。
+- 此前插在 M.2 位的是一块 **Micron 2200S**（`1344:5410`，PCIe Gen3 x4）；这型号在 macOS 黑苹果社区属于不兼容黑名单（`IONVMeFamily` 一绑定就可能内核 panic）；
+- 当时使用 `OC/ACPI/SSDT-DNVMe.aml` 对 `_SB.PCI0.BR1B.H000` 注入 `_DSM`，把 `class-code` 伪造成 `ff080100`，让 `IONVMeFamily` 忽略整条 M.2 通道；
+- **【2026-12-31 换盘迁移更新】**：已拆下 Micron 2200S，换装兼容 macOS 的 **WD Blue SN570 1 TB M.2 NVMe**（`15b7:501a`，固件 `234110WD`，PCIe 3.0 x4 `8.0 GT/s`）并将整套 Sequoia 15.8.5 系统迁移至该盘：
+  - 将 `SSDT-DNVMe.aml` 改为 **`Enabled = False`**（当前**不再屏蔽 M.2**，但文件仍保留在 `OC/ACPI/` 备用）；
+  - 新增并启用 **`NVMeFix.kext 1.1.3`**；
+  - 实测 2 GiB 无缓存随机不可压缩顺序读写：**写 `3,205.2 MB/s` / 读 `2,175.8 MB/s`**（相比旧 SATA 固态提升 4～6 倍），`TRIM Support: Yes`，`S.M.A.R.T. Verified`，零内核恐慌；旧 Fanxiang S100PRO 1 TB SATA SSD 转为 `/Volumes/SATA-1TB` 数据盘。
+- **已知不兼容 / 易踩坑的 M.2 NVMe 型号提醒**：`Micron 2200S / 2210`、`Samsung PM981 / PM981a / PM991`（OEM 版）、`SK Hynix PC601 / PC611 / BC501`、`Intel 600p / 660p` 等在 macOS 下极易出现内核 panic 或掉盘；如 M.2 位装有上述型号且不想拆盘，可将 `SSDT-DNVMe.aml` 改回 `Enabled = True` 屏蔽。
 
 ### 4.3 CPU 性能：超线程与睿频（12-25 实测，已解决）
 
@@ -343,7 +347,7 @@ GPU 侧同样用 Geekbench 6.7.1 跑了一轮，结果如下（早于当天开�
 **延后 / 待后续处理项**：
 - S3 睡眠/唤醒实测（延后）；
 - 板载 ALC897 的 3.5 mm 物理插孔实测；
-- 后续若更换兼容 macOS 的 M.2 NVMe 固态，**务必先把 `SSDT-DNVMe.aml` 设为 `Enabled=False`**（该表按插槽路径 `BR1B.H000` 屏蔽整个 M.2 口）。
+- ~~后续若更换兼容 macOS 的 M.2 NVMe 固态，务必先把 `SSDT-DNVMe.aml` 设为 `Enabled=False`~~ → **已于 2026-12-31 完成**：换装 WD Blue SN570 1 TB、关闭 `SSDT-DNVMe.aml` 并启用 `NVMeFix.kext 1.1.3`（见 §4.2）。
 
 ---
 

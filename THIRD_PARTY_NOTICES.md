@@ -18,6 +18,7 @@
 | `EFI/BOOT/BOOTx64.efi`<br>`EFI/OC/OpenCore.efi`<br>`EFI/OC/Drivers/OpenRuntime.efi`<br>`EFI/OC/Drivers/OpenCanopy.efi`<br>`EFI/OC/Drivers/OpenPartitionDxe.efi` | OpenCore `1.0.7` RELEASE | BSD-3-Clause | Acidanthera<br><https://github.com/acidanthera/OpenCorePkg> | 与官方 OpenCore 1.0.7 RELEASE 哈希完全一致 |
 | `EFI/OC/Resources/`（`Acidanthera\GoldenGate` 图标/字体） | OcBinaryData | BSD-3-Clause | Acidanthera<br><https://github.com/acidanthera/OcBinaryData> | OpenCanopy 图形界面资源 |
 | `EFI/OC/Drivers/exfat_x64.efi` | EfiFs `v1.13` | **GPL-3.0-or-later**（基于 GNU GRUB） | Pete Batard / FSF<br>源码仓库：<https://github.com/pbatard/efifs><br>对应版本：<https://github.com/pbatard/efifs/releases/tag/v1.13><br>协议正文：<https://www.gnu.org/licenses/gpl-3.0.txt> | 未修改的上游发布二进制；本机仅用于读取 exFAT 应急/恢复 U 盘（若无需读取 exFAT 分区可自行在 `config.plist` 中禁用并移除） |
+| `EFI/OC/Drivers/NvmExpressDxe.efi` | EDK II / OpenCorePkg | BSD-2-Clause-Patent | TianoCore / Acidanthera<br><https://github.com/acidanthera/OpenCorePkg> | 仅预置备用（本机 AMI `2.18.1263` 原生支持 NVMe 启动，当前 `config.plist` 未启用） |
 | `EFI/OC/Drivers/HfsPlus.efi` | OcBinaryData 打包版本 | Apple 专有二进制（版权归 Apple Inc.） | 分发来源：<https://github.com/acidanthera/OcBinaryData> | 如需纯开源替代，可替换为 OpenCorePkg 自带的 `OpenHfsPlus.efi`（BSD-3-Clause） |
 
 ### 2. Kernel Extensions (`EFI/OC/Kexts/`)
@@ -25,6 +26,7 @@
 | Kext | 版本（Info.plist / 上游） | 许可证 | 版权 / 上游来源 |
 |---|---|---|---|
 | `Lilu.kext` | `1.7.2` | BSD-3-Clause | Acidanthera — <https://github.com/acidanthera/Lilu> |
+| `NVMeFix.kext` | `1.1.3` | BSD-3-Clause | Acidanthera — <https://github.com/acidanthera/NVMeFix> |
 | `VirtualSMC.kext`<br>`SMCProcessor.kext`<br>`SMCSuperIO.kext` | `1.3.7` | BSD-3-Clause | Acidanthera — <https://github.com/acidanthera/VirtualSMC> |
 | `WhateverGreen.kext` | `1.7.0` | BSD-3-Clause | Acidanthera — <https://github.com/acidanthera/WhateverGreen> |
 | `AppleALC.kext` | `1.9.7` | BSD-3-Clause | Acidanthera — <https://github.com/acidanthera/AppleALC> |

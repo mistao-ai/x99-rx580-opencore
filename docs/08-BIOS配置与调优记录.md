@@ -15,7 +15,7 @@
 | `VT-d` | **`Disabled`** | 规避 X99 IOMMU / `AppleVTD` 兼容问题（VT-x / Intel Virtualization Technology 保持 `Enabled`） |
 | `SATA Mode` | **`AHCI`** | 不可改为 RAID / IDE |
 | `Secure Boot` / `Fast Boot` | **`Disabled`** | OpenCore 引导前提 |
-| `Boot Option #1` | 内置 SSD UEFI OpenCore | 指向 `Fanxiang S100PRO 1TB` 的 800 MB ESP |
+| `Boot Option #1` | 内置 NVMe SSD UEFI OpenCore | 指向 `WD Blue SN570 1TB` 的 ESP（12-31 换盘迁移前指向 `Fanxiang S100PRO 1TB` SATA ESP） |
 
 ---
 
